@@ -20,6 +20,18 @@ export function contactUrl(medium: string, campaign?: string): string {
   return `${PREMIUM_URL}/?${params.toString()}#/contact`;
 }
 
+/**
+ * Hands an email straight to the toolkit's own sign-up flow — this site never
+ * stores or sends it anywhere itself, it's just a query param on the redirect,
+ * the same no-backend pattern as every other premium link here. The toolkit
+ * side owns the actual consent/signup and its own privacy policy.
+ */
+export function premiumSignupUrl(email: string, medium: string, campaign?: string): string {
+  const params = new URLSearchParams({ utm_source: 'freetools', utm_medium: medium, email });
+  if (campaign) params.set('utm_campaign', campaign);
+  return `${PREMIUM_URL}/?${params.toString()}`;
+}
+
 /** The first path segment ("sensory", "behaviour", ...), or "home". */
 export const currentToolSlug = (): string =>
   (typeof window === 'undefined' ? '' : window.location.pathname.replace(/^\//, '').split('/')[0]) || 'home';
