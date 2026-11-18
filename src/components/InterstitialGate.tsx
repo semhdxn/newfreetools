@@ -27,7 +27,7 @@ export function InterstitialGate({ toolId, onContinue }: { toolId: ToolId; onCon
         <Megaphone className="h-4 w-4" />
         Advertisement
       </div>
-      <AdBanner toolId={toolId} slot={ADSENSE_SLOTS.interstitial} className="h-40" />
+      <AdBanner toolId={toolId} slot={ADSENSE_SLOTS.interstitial} className="h-40 w-full" />
       <Button size="lg" onClick={onContinue} disabled={!ready} className="w-full max-w-xs">
         {ready ? 'Continue' : `Continue (${secondsLeft})`}
       </Button>
