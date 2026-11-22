@@ -434,11 +434,16 @@ export default function SensoryTool() {
     }));
   };
 
-  // Auto-pick strategies for any newly-selected area that doesn't have any yet.
+  // Auto-pick strategies for any newly-selected area that doesn't have any yet,
+  // and re-pick for an area whose saved ids no longer resolve (e.g. a strategy
+  // was removed from the content after this profile was saved to localStorage).
   useEffect(() => {
     if (state.step !== 'results') return;
     state.selectedAreas.forEach((areaId) => {
-      if (!state.selectedStrategies[areaId]) {
+      const ids = state.selectedStrategies[areaId];
+      const allStrategies = getStrategiesForArea(areaId);
+      const stale = !ids || ids.some((id) => !allStrategies.some((s) => s.id === id));
+      if (stale) {
         pickStrategies(areaId);
       }
     });
@@ -479,10 +484,10 @@ export default function SensoryTool() {
     const strategyRows: Row[] = state.selectedAreas.flatMap((areaId) => {
       const area = sensoryAreas.find((a) => a.id === areaId);
       const strategyIds = state.selectedStrategies[areaId] || [];
-      return strategyIds.map((id) => {
-        const strategy = getStrategiesForArea(areaId).find((s) => s.id === id);
-        return [area?.label ?? areaId, strategy?.text ?? ''];
-      });
+      return strategyIds
+        .map((id) => getStrategiesForArea(areaId).find((s) => s.id === id))
+        .filter((strategy): strategy is Strategy => !!strategy)
+        .map((strategy) => [area?.label ?? areaId, strategy.text]);
     });
 
     const confirmationRows: Row[] = [
@@ -810,12 +815,12 @@ export default function SensoryTool() {
 
                       <div className="space-y-3">
                         <p className="text-sm font-medium text-muted-foreground">Strategy Ideas:</p>
-                        {strats.map((strat, idx) => (
+                        {strats.map((strat, idx) => strat && (
                           <div key={idx} className="flex items-start gap-3 p-3 bg-muted/30 rounded-md">
                             <span className="text-sm font-medium text-muted-foreground flex-shrink-0">
                               {idx + 1}.
                             </span>
-                            <span className="text-sm text-foreground flex-1">{strat?.text}</span>
+                            <span className="text-sm text-foreground flex-1">{strat.text}</span>
                             <button
                               onClick={() => rerollStrategy(r.area.id, idx)}
                               className="flex-shrink-0 text-muted-foreground hover:text-foreground transition-colors"
