@@ -1,3 +1,5 @@
+// Runs after `vite build`. (lastmod is deliberately omitted: stamping every URL with the
+// build date on each deploy tells Google nothing and trains it to ignore the field.)
 // Runs after `vite build`. Writes one static HTML file per public route
 // (dist/sensory/index.html, ...) with that route's own <title>, description,
 // canonical URL, social tags, JSON-LD and a short crawlable summary, plus
@@ -34,6 +36,16 @@ function render(route) {
         publisher: { '@type': 'Organization', name: 'SEMH.co.uk', url: 'https://semh.co.uk' },
       }).replace(/</g, '\\u003c')}</script>`
     : '';
+  const siteLd =
+    route.path === '/'
+      ? `<script type="application/ld+json">${JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: seo.siteName,
+          url: `${seo.origin}/`,
+          publisher: { '@type': 'Organization', name: 'SEMH.co.uk', url: 'https://semh.co.uk' },
+        }).replace(/</g, '\u003c')}</script>`
+      : '';
   const head = [
     `<title>${esc(route.title)}</title>`,
     `<meta name="description" content="${esc(route.description)}" />`,
@@ -46,14 +58,20 @@ function render(route) {
     `<meta name="twitter:title" content="${esc(route.title)}" />`,
     `<meta name="twitter:description" content="${esc(route.description)}" />`,
     jsonLd,
+    siteLd,
   ]
     .filter(Boolean)
     .join('\n    ');
 
+  const links = seo.routes
+    .filter((r) => r.index !== false && r.path !== '/' && r.path !== route.path)
+    .map((r) => `<li><a href="${r.path}/">${esc(r.h1)}</a></li>`)
+    .join('');
   const body =
     `<main style="font-family:system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem">` +
     `<h1>${esc(route.h1)}</h1><p>${esc(route.summary)}</p>` +
     (route.path === '/' ? '' : `<p><a href="/">All free SEMH tools</a></p>`) +
+    `<nav aria-label="More free SEMH tools"><ul>${links}</ul></nav>` +
     `</main>`;
 
   return template
@@ -84,10 +102,9 @@ for (const route of seo.routes) {
 }
 
 const indexed = seo.routes.filter((r) => r.index !== false);
-const today = new Date().toISOString().slice(0, 10);
 const sitemap =
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-  indexed.map((r) => `  <url><loc>${canonicalFor(r.path)}</loc><lastmod>${today}</lastmod></url>`).join('\n') +
+  indexed.map((r) => `  <url><loc>${canonicalFor(r.path)}</loc></url>`).join('\n') +
   `\n</urlset>\n`;
 writeFileSync(join(dist, 'sitemap.xml'), sitemap);
 console.log(`prerender: wrote ${seo.routes.length} pages (${indexed.length} in sitemap.xml)`);

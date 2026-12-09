@@ -1,0 +1,22 @@
+# SEMH Free Tools
+
+> Free, browser-only SEMH (social, emotional and mental health) questionnaires and planning tools for teachers, SENCos, parents and other practitioners. No account is needed and nothing is uploaded: answers stay in the visitor's browser and results are downloaded as a CSV.
+
+These tools support reflection and planning. They are not diagnostic or assessment instruments and do not replace professional assessment. The full subscription platform, with accounts, saved records and PDF reports, is the SEMH Toolkit at https://toolkit.semh.co.uk/.
+
+## Tools
+
+- [Sensory Suggester](https://freetools.semh.co.uk/sensory/): Tick statements to see which of 22 sensory areas stand out (over-responsive, under-responsive, sensory-seeking), choose strategies and build a sensory circuit.
+- [Behaviour Indicator](https://freetools.semh.co.uk/behaviour/): Rate school behaviours to explore possible functions (control, attention, escape, sensory, self-esteem), with linked strategies. Primary and secondary versions.
+- [Home Behaviour](https://freetools.semh.co.uk/home-behaviour/): A parent and carer friendly questionnaire about behaviour and wellbeing at home, with practical advice.
+- [Pupil Voice](https://freetools.semh.co.uk/student-voice/): A child-friendly questionnaire completed by the young person about school. Ad-free.
+- [Measure What Matters](https://freetools.semh.co.uk/mwm/): Build a printable 1 to 5 scale outcome questionnaire from a bank of 35 SEMH criteria and download it as a PDF.
+
+## About
+
+- [FAQs](https://freetools.semh.co.uk/faq/): How the tools work, how data is handled, how to keep results, and how they differ from the full SEMH Toolkit.
+- [Privacy policy](https://freetools.semh.co.uk/privacy/): No accounts, no server-side storage; answers stay in the browser.
+
+## Optional
+
+- [SEMH Toolkit (full platform)](https://toolkit.semh.co.uk/): Subscription platform with accounts, saved records and PDF reports.
