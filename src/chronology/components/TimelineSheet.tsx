@@ -31,6 +31,8 @@ interface Props {
   focus?: [number, number] | null;
   /** Headers-only layout for a one-page overview. */
   simple?: boolean;
+  /** Event numbers to use instead of position in this view, so numbers stay the same across pages of a report. */
+  numbering?: Map<string, number>;
   onSelect?: (e: TimelineEvent) => void;
 }
 
@@ -64,6 +66,9 @@ function Badge({ e, size = 26 }: { e: TimelineEvent; size?: number }) {
       }}
     >
       <Icon size={Math.round(s * 0.55)} strokeWidth={2.2} />
+      {e.critical && (
+        <span title="Critical event" className="absolute -left-1.5 -top-1.5 z-20 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-card bg-destructive text-[9px] font-black leading-none text-destructive-foreground">!</span>
+      )}
       {high && (
         <span className="absolute -right-1.5 -top-1.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Star size={8} fill="currentColor" strokeWidth={0} />
@@ -73,7 +78,7 @@ function Badge({ e, size = 26 }: { e: TimelineEvent; size?: number }) {
   );
 }
 
-export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function TimelineSheet({ person, events, hidden, view, hideLow = false, focus = null, simple = false, onSelect }, ref) {
+export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function TimelineSheet({ person, events, hidden, view, hideLow = false, focus = null, simple = false, numbering, onSelect }, ref) {
   const today = todayISO();
   const todayF = yearFrac(today);
   const endF = (e: TimelineEvent) => yearFrac(e.ongoing ? today : e.end || e.start);
@@ -146,7 +151,7 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
   /* ---------- lanes ---------- */
   const moves = homeMoves(visible);
   const counts = reportCounts(visible);
-  const eventNumber = (e: TimelineEvent) => visible.findIndex((v) => v.id === e.id) + 1;
+  const eventNumber = (e: TimelineEvent) => numbering?.get(e.id) ?? visible.findIndex((v) => v.id === e.id) + 1;
   const wellbeingRows: number[] = [];
   const wellbeingPlaced = visible.map((e) => {
     const px = Math.min(x(e.start), width - 26);
@@ -319,7 +324,7 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
               const isRange = x2 > x1 + 1;
               const high = e.significance === "high" && !simple;
               const low = e.significance === "low" && !simple;
-              const title = `${e.type}: ${displayLabel(e)}\n${dateText(e)}${e.note ? `\n${e.note}` : ""}\nWellbeing: ${wellbeingOf(e).label} (practitioner judgement)${e.wellbeingNote ? `\n${e.wellbeingNote}` : ""}`;
+              const title = `${e.critical ? "CRITICAL EVENT\n" : ""}${e.type}: ${displayLabel(e)}\n${dateText(e)}${e.note ? `\n${e.note}` : ""}\nWellbeing: ${wellbeingOf(e).label} (practitioner judgement)${e.wellbeingNote ? `\n${e.wellbeingNote}` : ""}`;
               if (period) {
                 const fill = typeColour(e);
                 return (

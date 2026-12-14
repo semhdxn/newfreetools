@@ -4,6 +4,8 @@ import { TestingNotice } from "@/chronology/components/TestingNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, CalendarRange, ChevronDown, ChevronUp, Download, FileText, Image as ImageIcon, Globe, ListChecks, Lock, Pencil, Plus, Printer, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { AGE_BANDS, TimelineSheet, type TimelineView } from "@/chronology/components/TimelineSheet";
+import { ExportOptionsDialog, type ExportOpts } from "@/chronology/components/ExportOptionsDialog";
+import { ScrollFrame } from "@/chronology/components/ScrollFrame";
 import { TimelineSummary } from "@/chronology/components/TimelineSummary";
 import { EventForm } from "@/chronology/components/EventForm";
 import { QuickEntry } from "@/chronology/components/QuickEntry";
@@ -29,7 +31,7 @@ const safeRatio = (node: HTMLElement) => {
   return Math.max(0.25, Math.min(2, 16000 / Math.max(w, h), Math.sqrt(14_000_000 / (w * h))));
 };
 
-type HtmlOpts = { notes: boolean; ids: boolean; towns: boolean };
+type HtmlOpts = ExportOpts;
 
 export default function ChronologyTool() {
   const [person, setPerson] = useState<Person>(emptyPerson);
@@ -38,13 +40,15 @@ export default function ChronologyTool() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [redact, setRedact] = useState<{ person: Person; clean: (e: TimelineEvent) => TimelineEvent } | null>(null);
   const [htmlOpts, setHtmlOpts] = useState<HtmlOpts | null>(null);
+  const [pdfOpts, setPdfOpts] = useState<ExportOpts | null>(null);
   const [editing, setEditing] = useState<TimelineEvent | "new" | null>(null);
   const [pending, setPending] = useState<{ name: string; result: ImportResult } | null>(null);
   const [toast, setToast] = useState("");
   const [dragging, setDragging] = useState(false);
   const [paper, setPaper] = useState<"a4" | "a3">("a4");
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<TimelineView>("lanes");
+  const [view, setView] = useState<TimelineView>("story");
+  const [criticalOnly, setCriticalOnly] = useState(false);
   const [hideLow, setHideLow] = useState(false);
   const [simple, setSimple] = useState(false);
   const [focus, setFocus] = useState("all");
@@ -61,6 +65,8 @@ export default function ChronologyTool() {
   const [sticky, setSticky] = useState<{ category: string; type: string; significance: TimelineEvent["significance"] }>({ category: "", type: "", significance: "medium" });
   const [formSeq, setFormSeq] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barH, setBarH] = useState(80);
   const sheetRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
 
@@ -94,6 +100,16 @@ export default function ChronologyTool() {
     return () => window.removeEventListener("beforeunload", h);
   }, [dirty, hasData]);
 
+  // The bottom toolbar can wrap onto several rows on a narrow screen, so the page makes room for its real height.
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBarH(Math.ceil(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    setBarH(Math.ceil(el.getBoundingClientRect().height));
+    return () => ro.disconnect();
+  }, [mode, hasData]);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), undoEvs.length ? 8000 : 5000);
@@ -109,10 +125,11 @@ export default function ChronologyTool() {
 
   const sorted = useMemo(() => [...events].sort((a, b) => a.start.localeCompare(b.start)), [events]);
   // One definition of "what is on screen", used by the PDF and HTML downloads so they match the timeline.
+  const byShow = (e: TimelineEvent) => !criticalOnly || !!e.critical;
   const isShown = (e: TimelineEvent) =>
-    !hidden.has(e.category) && !(hideLow && e.significance === "low") &&
+    byShow(e) && !hidden.has(e.category) && !(hideLow && e.significance === "low") &&
     (!focusRange || (Number(e.start.slice(0, 4)) < focusRange[1] && Number((e.end || e.start).slice(0, 4)) + 1 > focusRange[0]));
-  const activeFilters = hidden.size + (focus !== "all" ? 1 : 0) + (hideLow ? 1 : 0);
+  const activeFilters = hidden.size + (focus !== "all" ? 1 : 0) + (hideLow ? 1 : 0) + (criticalOnly ? 1 : 0);
   const updatePerson = (p: Partial<Person>) => { setPerson((o) => ({ ...o, ...p })); setDirty(true); };
   const fileBase = () => `timeline_${safeRef(person.label)}_${todayISO()}`;
 
@@ -242,6 +259,17 @@ export default function ChronologyTool() {
     finally { setSimple(false); setBusy(false); }
   };
 
+  const exportPagedPDF = async (opts: ExportOpts) => {
+    setBusy(true);
+    try {
+      const { exportPagedPdf } = await import("@/chronology/lib/pagedPdf");
+      await exportPagedPdf({ person, events: sorted.filter(isShown), hidden, view, paper, opts, fileName: `${fileBase()}_report.pdf` });
+    } catch (err) {
+      console.error("Paged PDF export failed:", err);
+      setToast(`Could not create the PDF report (${err instanceof Error ? err.message : "unknown error"}).`);
+    } finally { setBusy(false); }
+  };
+
   const exportHTML = async (opts: HtmlOpts) => {
     setBusy(true);
     const realPerson = person, realSorted = sorted;
@@ -267,7 +295,7 @@ export default function ChronologyTool() {
       const visible = realSorted.filter(isShown).map(clean);
       const rows = visible.map((e) => {
         const when = formatDate(e.start, e.startPrecision) + (e.end ? ` – ${formatDate(e.end, e.endPrecision)}` : e.ongoing ? " – ongoing" : "");
-        return `<tr data-cat="${esc(e.category)}" data-sig="${e.significance}"><td>${e.approximate ? "c. " : ""}${esc(when)}</td><td>${esc(catById(e.category)?.name ?? e.category)}</td><td>${esc(e.type)}</td><td>${esc(displayLabel(e))}</td><td class="sig-${e.significance}">${e.significance}</td><td>${esc(wellbeingOf(e).label)}<br><small>Practitioner judgement</small>${e.wellbeingNote ? `<br>${esc(e.wellbeingNote).replace(/\n/g, "<br>")}` : ""}</td><td>${esc(e.note).replace(/\n/g, "<br>")}</td></tr>`;
+        return `<tr data-cat="${esc(e.category)}" data-sig="${e.significance}" data-crit="${e.critical ? 1 : 0}"><td>${e.approximate ? "c. " : ""}${esc(when)}</td><td>${esc(catById(e.category)?.name ?? e.category)}</td><td>${esc(e.type)}</td><td>${esc(displayLabel(e))}</td><td class="sig-${e.significance}">${e.significance}${e.critical ? " · <strong>critical</strong>" : ""}</td><td>${esc(wellbeingOf(e).label)}<br><small>Practitioner judgement</small>${e.wellbeingNote ? `<br>${esc(e.wellbeingNote).replace(/\n/g, "<br>")}` : ""}</td><td>${esc(e.note).replace(/\n/g, "<br>")}</td></tr>`;
       }).join("");
       const cats = CATEGORIES.filter((c) => !hidden.has(c.id)).map((c) => `<label><input type="checkbox" checked value="${c.id}"> ${esc(c.name)}</label>`).join("");
       const title = `Chronology: ${person.label || "-"}`;
@@ -277,10 +305,10 @@ export default function ChronologyTool() {
 <div class="conf">Confidential. Contains sensitive personal information. Handle in line with your organisation's data protection policy.</div>
 <main><section class="card"><div class="tools zoom"><strong>Timeline</strong><button data-z="-">−</button><button data-z="0">Fit</button><button data-z="+">+</button></div><p class="meta" style="margin:0 0 8px">Hover over or tap any icon or event to see what it means.</p><div class="scroll"><div class="tlw"><img id="tl" src="${tl}" data-r="${tlRatio.toFixed(3)}" alt="Timeline">${tips.map((t) => `<span class="tip" tabindex="0" title="${esc(t.t)}" data-t="${esc(t.t)}" style="left:${t.l.toFixed(3)}%;top:${t.tp.toFixed(3)}%;width:${t.w.toFixed(3)}%;height:${t.h.toFixed(3)}%"></span>`).join("")}</div></div></section>
 ${sm ? `<section class="card"><strong>Summary</strong><img class="sum" src="${sm}" alt="Summary"></section>` : ""}
-<section class="card"><div class="tools"><strong>Events (<span id="n">${visible.length}</span>)</strong><input type="search" id="q" placeholder="Search events and notes"><select id="sig"><option value="">All significance</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>${cats}</div>
+<section class="card"><div class="tools"><strong>Events (<span id="n">${visible.length}</span>)</strong><input type="search" id="q" placeholder="Search events and notes"><select id="sig"><option value="">All events</option><option value="critical">Critical events only</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>${cats}</div>
 <div class="scroll"><table><thead><tr><th>Date</th><th>Area</th><th>Type</th><th>Event</th><th>Significance</th><th>Wellbeing impact</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table></div></section></main>
 <script>(function(){var img=document.getElementById('tl'),z=1,r=+img.getAttribute('data-r')||2;function fit(){var w=img.parentNode.clientWidth;z=Math.min(1,w/img.naturalWidth*r);ap()}function ap(){img.style.width=(img.naturalWidth/r*z)+'px'}img.onload=fit;if(img.complete)fit();document.querySelectorAll('[data-z]').forEach(function(b){b.onclick=function(){var d=b.dataset.z;if(d==='0')fit();else{z=Math.max(.2,Math.min(4,z*(d==='+'?1.25:.8)));ap()}}});
-var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].slice.call(document.querySelectorAll('.tools input[type=checkbox]'));function f(){var t=q.value.toLowerCase(),on=boxes.filter(function(b){return b.checked}).map(function(b){return b.value}),n=0;document.querySelectorAll('tbody tr').forEach(function(r){var ok=on.indexOf(r.dataset.cat)>-1&&(!s.value||r.dataset.sig===s.value)&&r.textContent.toLowerCase().indexOf(t)>-1;r.style.display=ok?'':'none';if(ok)n++});document.getElementById('n').textContent=n}q.oninput=f;s.onchange=f;boxes.forEach(function(b){b.onchange=f})})();</script></body></html>`;
+var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].slice.call(document.querySelectorAll('.tools input[type=checkbox]'));function f(){var t=q.value.toLowerCase(),on=boxes.filter(function(b){return b.checked}).map(function(b){return b.value}),n=0;document.querySelectorAll('tbody tr').forEach(function(r){var ok=on.indexOf(r.dataset.cat)>-1&&(!s.value||(s.value==='critical'?r.dataset.crit==='1':r.dataset.sig===s.value))&&r.textContent.toLowerCase().indexOf(t)>-1;r.style.display=ok?'':'none';if(ok)n++});document.getElementById('n').textContent=n}q.oninput=f;s.onchange=f;boxes.forEach(function(b){b.onchange=f})})();</script></body></html>`;
       downloadBlob(html, `${fileBase()}.html`, "text/html;charset=utf-8");
     } catch { setToast("Could not create HTML file."); } finally { setRedact(null); setBusy(false); }
   };
@@ -331,7 +359,8 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
   return (
     <div
-      className={`chron ${mode === "timeline" ? "min-h-screen pb-20" : ""}`}
+      className={`chron ${mode === "timeline" ? "min-h-screen" : ""}`}
+      style={mode === "timeline" ? ({ "--bar-h": `${barH}px`, paddingBottom: barH + 16 } as React.CSSProperties) : undefined}
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }}
       onDrop={(e) => { e.preventDefault(); setDragging(false); readFile(e.dataTransfer.files[0]); }}
@@ -395,15 +424,6 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
         )}
 
         <section className="flex flex-wrap items-center gap-2">
-          <Menu label="Save / Load" icon={<FileText size={15} />} className="btn-strong" badge={dirty && hasData ? <span className="h-2 w-2 rounded-full bg-warning" title="Unsaved changes" /> : null}>
-            {(close) => (<>
-              <MenuItem icon={<Download size={15} />} disabled={!hasData} hint={dirty && hasData ? "You have unsaved changes" : "Keep a copy on this device"} onClick={() => { close(); exportCSV(); }}>Export CSV</MenuItem>
-              <MenuItem icon={<Upload size={15} />} hint="Or drag a CSV onto the page" onClick={() => { close(); openFile(); }}>Import CSV</MenuItem>
-              <MenuItem icon={<FileText size={15} />} onClick={() => { close(); downloadBlob(templateCSV(), "timeline_template.csv"); }}>Download blank template</MenuItem>
-              <MenuItem icon={<Sparkles size={15} />} hint="Fictional data for demonstrations and testing" onClick={() => { close(); loadSample(); }}>Load a sample timeline</MenuItem>
-              <MenuItem icon={<Trash2 size={15} />} disabled={!hasData} hint="Clear the young person's details and every event" onClick={() => { close(); clearAll(); }}>Clear all</MenuItem>
-            </>)}
-          </Menu>
           <Menu label="Download / Print" icon={<Printer size={15} />} className="btn-strong">
             {(close) => (<>
               <div className="px-2.5 pb-2 pt-1">
@@ -413,7 +433,8 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
                 </select>
               </div>
               <MenuItem icon={<ImageIcon size={15} />} disabled={busy} onClick={() => { close(); exportPNG(); }}>Export PNG</MenuItem>
-              <MenuItem icon={<FileText size={15} />} disabled={busy} hint="A large, readable timeline plus a full event list" onClick={() => { close(); exportSimplePDF(); }}>Export PDF report</MenuItem>
+              <MenuItem icon={<FileText size={15} />} disabled={busy || !events.length} hint="Portrait pages: a few years of timeline with the event details underneath. Best for long histories" onClick={() => { close(); setPdfOpts({ notes: true, ids: true, towns: true }); }}>Export PDF report (paged)</MenuItem>
+              <MenuItem icon={<FileText size={15} />} disabled={busy} hint="The whole timeline on one landscape page, plus an event list" onClick={() => { close(); exportSimplePDF(); }}>Export PDF overview (one page)</MenuItem>
               <MenuItem icon={<Globe size={15} />} disabled={busy} hint="Full detail with dates and notes; opens offline in any browser" onClick={() => { close(); setHtmlOpts({ notes: true, ids: true, towns: true }); }}>Export detailed HTML</MenuItem>
               <MenuItem icon={<Printer size={15} />} onClick={() => { close(); print(); }}>Print</MenuItem>
             </>)}
@@ -427,7 +448,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
         {!events.length && (
           <div className="panel space-y-3 text-center text-sm text-muted-foreground">
-            <p>No events yet. Use "Add an event" below, or drag a CSV file anywhere onto this page to import it.</p>
+            <p>No events yet. Use "Add an event" in the bar below, or drag a CSV file anywhere onto this page to import it.</p>
             <button type="button" className="btn btn-primary" onClick={loadSample}><Sparkles size={15} /> Load a sample timeline</button>
           </div>
         )}
@@ -448,70 +469,9 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
       {hasData && (
       <div className="mx-auto max-w-7xl px-4 pb-4">
-        <div className="panel space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm font-semibold text-muted-foreground">View</span>
-            <span className="inline-flex overflow-hidden rounded-full border-2 border-primary/20" role="group" aria-label="Timeline style">
-              {(["lanes", "story", "numbered"] as const).map((v) => (
-                <button key={v} className={`px-5 py-2 text-sm font-bold transition-colors ${view === v ? "bg-primary text-primary-foreground" : "bg-card hover:bg-secondary"}`} onClick={() => setView(v)}>
-                  {v === "lanes" ? "Simple" : v === "story" ? "Story" : "Detailed"}
-                </button>
-              ))}
-            </span>
-            <button type="button" className="btn h-9" aria-expanded={showFilters} aria-controls="filters-panel" onClick={() => setShowFilters((v) => !v)}>
-              <SlidersHorizontal size={15} /> Filters
-              {activeFilters > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground" aria-label={`${activeFilters} active`}>{activeFilters}</span>}
-            </button>
-            {activeFilters > 0 && !showFilters && <span className="text-xs text-muted-foreground">Filters are applied to downloads too.</span>}
-          </div>
-          {showFilters && (<div id="filters-panel" className="fade-in space-y-3">
-          <p className="text-xs text-muted-foreground">Tap a category to show or hide it. What you see here is what goes into downloads.</p>
-          <div className="flex flex-wrap gap-2">
-            {CATEGORIES.map((c) => {
-              const on = !hidden.has(c.id);
-              return (
-                <button key={c.id} type="button" aria-pressed={on} onClick={() => toggleCat(c.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${on ? "bg-card" : "bg-muted text-muted-foreground line-through opacity-70"}`}
-                  style={on ? { borderColor: `var(--cat-${c.id})` } : undefined}>
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: `var(--cat-${c.id})` }} />
-                  {c.name}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <label className="inline-flex items-center gap-2">
-              <span className="font-medium">Focus</span>
-              <select className="field w-auto" value={focus} onChange={(e) => {
-                const v = e.target.value; setFocus(v);
-                if (v === "range") { setFromY(String(yearSpan[0])); setToY(String(yearSpan[1])); }
-              }}>
-                <option value="all">Whole timeline</option>
-                {dobYear !== null && AGE_BANDS.map((b, i) => <option key={b.name} value={`stage:${i}`}>{b.name} (age {b.from}–{b.to})</option>)}
-                <option value="range">Choose years…</option>
-              </select>
-            </label>
-            {focus === "range" && (
-              <span className="inline-flex items-center gap-1">
-                <select className="field w-auto" aria-label="From year" value={fromY} onChange={(e) => setFromY(e.target.value)}>
-                  {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
-                <span>to</span>
-                <select className="field w-auto" aria-label="To year" value={toY} onChange={(e) => setToY(e.target.value)}>
-                  {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
-              </span>
-            )}
-            <button type="button" aria-pressed={hideLow} onClick={() => setHideLow((v) => !v)}
-              className={`rounded-full border px-3 py-1 ${hideLow ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-secondary"}`}>
-              Hide low importance
-            </button>
-          </div>
-          </div>)}
-        </div>
-        <div className="mt-3 overflow-x-auto rounded-xl border shadow-card">
-          <TimelineSheet ref={sheetRef} person={redact?.person ?? person} events={redact ? events.map(redact.clean) : events} hidden={hidden} view={view} hideLow={hideLow} focus={focusRange} simple={simple} onSelect={(e) => setEditing(e)} />
-        </div>
+        <ScrollFrame label="Timeline. Use the arrow buttons or arrow keys to scroll sideways.">
+          <TimelineSheet ref={sheetRef} person={redact?.person ?? person} events={(redact ? events.map(redact.clean) : events).filter(byShow)} hidden={hidden} view={view} hideLow={hideLow} focus={focusRange} simple={simple} onSelect={(e) => setEditing(e)} />
+        </ScrollFrame>
         {events.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button type="button" className="btn" aria-expanded={showSummary} aria-controls="summary-panel" onClick={() => setShowSummary((v) => !v)}>
@@ -525,7 +485,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
         )}
         {events.length > 0 && (
           <div id="summary-panel" className={showSummary ? "mt-3 fade-in overflow-x-auto rounded-xl border shadow-card" : "h-0 overflow-hidden"} aria-hidden={!showSummary} {...(showSummary ? {} : { inert: "" })}>
-            <TimelineSummary ref={summaryRef} person={redact?.person ?? person} events={events.filter((e) => !hidden.has(e.category)).map(redact?.clean ?? ((e) => e))} />
+            <TimelineSummary ref={summaryRef} person={redact?.person ?? person} events={events.filter((e) => byShow(e) && !hidden.has(e.category)).map(redact?.clean ?? ((e) => e))} />
           </div>
         )}
       </div>
@@ -541,7 +501,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-muted-foreground">{dateLabel(e)} · {catById(e.category).name}</p>
                   <p className="font-semibold">{displayLabel(e)}</p>
-                  <p className="text-xs text-muted-foreground">{e.type} · <span className="capitalize">{e.significance}</span></p><p className="text-xs text-muted-foreground">Wellbeing: {wellbeingOf(e).label} · practitioner judgement</p>
+                  <p className="text-xs text-muted-foreground">{e.type} · <span className="capitalize">{e.significance}</span>{e.critical ? " · Critical event" : ""}</p><p className="text-xs text-muted-foreground">Wellbeing: {wellbeingOf(e).label} · practitioner judgement</p>
                 </div>
                 <div className="flex w-full gap-2">
                   <button className="btn h-10 flex-1" aria-label={`Edit ${e.label}`} onClick={() => setEditing(e)}><Pencil size={15} /> Edit</button>
@@ -562,7 +522,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
                     <td className="px-3 py-2"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: `var(--cat-${e.category})` }} />{catById(e.category).name}</span></td>
                     <td className="px-3 py-2">{e.type}</td>
                     <td className="px-3 py-2">{displayLabel(e)}{e.note && <div className="whitespace-pre-wrap text-xs text-muted-foreground">{e.note}</div>}<div className="text-xs text-muted-foreground">Wellbeing: {wellbeingOf(e).label} · practitioner judgement{e.wellbeingNote && <p className="whitespace-pre-wrap">{e.wellbeingNote}</p>}</div></td>
-                    <td className="px-3 py-2 capitalize">{e.significance}</td>
+                    <td className="px-3 py-2 capitalize">{e.significance}{e.critical && <span className="ml-1.5 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-bold normal-case text-destructive-foreground">Critical</span>}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       <button className="btn h-8 px-2.5" aria-label={`Edit ${e.label}`} onClick={() => setEditing(e)}><Pencil size={14} /> Edit</button>{" "}
                       <button className="btn btn-danger h-8 px-2.5" aria-label={`Delete ${e.label}`} onClick={() => deleteEvent(e)}><Trash2 size={14} /> Delete</button>
@@ -605,29 +565,12 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
         />
       )}
       {htmlOpts && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4" role="dialog" aria-modal="true" aria-label="Interactive HTML options">
-          <div className="w-full max-w-md rounded-xl bg-card p-5 shadow-card">
-            <h2 className="text-lg font-semibold">Export interactive HTML</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Choose what to include in the file before saving it.</p>
-            <div className="mt-4 space-y-3">
-              {([
-                ["notes", "Event notes", "Event notes and reasons for wellbeing judgements"],
-                ["ids", "Identifying details", "Reference, date of birth and prepared by"],
-                ["towns", "Towns and cities", "Where each placement was. Distances between homes are removed too"],
-              ] as const).map(([k, label, hint]) => (
-                <label key={k} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
-                  <input type="checkbox" className="mt-1 h-4 w-4" checked={htmlOpts[k]} onChange={(e) => setHtmlOpts({ ...htmlOpts, [k]: e.target.checked })} />
-                  <span><span className="block text-sm font-medium">{label}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
-                </label>
-              ))}
-            </div>
-            {!htmlOpts.ids && <p className="mt-3 text-xs text-muted-foreground">Without the date of birth, the age bands won't appear on the timeline.</p>}
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" className="btn" onClick={() => setHtmlOpts(null)}>Cancel</button>
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { const o = htmlOpts; setHtmlOpts(null); exportHTML(o); }}>Save HTML file</button>
-            </div>
-          </div>
-        </div>
+        <ExportOptionsDialog title="Export interactive HTML" confirmLabel="Save HTML file" opts={htmlOpts} onChange={setHtmlOpts} busy={busy}
+          onCancel={() => setHtmlOpts(null)} onConfirm={() => { const o = htmlOpts; setHtmlOpts(null); exportHTML(o); }} />
+      )}
+      {pdfOpts && (
+        <ExportOptionsDialog title="Export PDF report" confirmLabel="Save PDF report" opts={pdfOpts} onChange={setPdfOpts} busy={busy}
+          onCancel={() => setPdfOpts(null)} onConfirm={() => { const o = pdfOpts; setPdfOpts(null); exportPagedPDF(o); }} />
       )}
       {pending && (
         <ImportPreview fileName={pending.name} result={pending.result} hasExisting={hasData} onCancel={() => setPending(null)} onConfirm={confirmImport} />
@@ -641,18 +584,102 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
       </footer>
       {busy && <div role="status" className="no-print fixed left-1/2 top-4 z-[60] -translate-x-1/2 rounded-md bg-foreground px-4 py-2 text-sm text-background">Preparing your download. This can take a few seconds.</div>}
       {toast && (
-        <div role="status" className={`no-print fixed ${mode === "guided" ? "top-20" : "bottom-20"} left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-4 py-2 text-sm text-background`}>
+        <div role="status" className={`no-print fixed ${mode === "guided" ? "top-20" : "bottom-[calc(var(--bar-h,5rem)+0.75rem)]"} left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-4 py-2 text-sm text-background`}>
           {toast}
           {undoEvs.length > 0 && <button type="button" className="ml-3 font-semibold underline" onClick={undoDelete}>Undo</button>}
         </div>
       )}
 
       {mode === "timeline" && (
-        <div className="no-print fixed inset-x-0 bottom-0 z-40 border-t bg-card shadow-card">
-          <div className="mx-auto flex max-w-7xl justify-center px-4 py-2.5">
-            <button type="button" className="btn btn-primary h-11 w-full max-w-sm justify-center text-base font-semibold" aria-controls="add-event-panel" onClick={() => setShowAdd(true)}>
+        <div ref={barRef} className="no-print fixed inset-x-0 bottom-0 z-40 border-t bg-card shadow-card">
+          {showFilters && hasData && (
+            <div id="filters-panel" className="fade-in absolute inset-x-0 bottom-full max-h-[60vh] overflow-y-auto border-t bg-card shadow-card">
+              <div className="mx-auto max-w-7xl space-y-3 px-4 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">Tap a category to show or hide it. What you see here is what goes into downloads.</p>
+                  <button type="button" className="btn h-8 px-2.5" onClick={() => setShowFilters(false)}><X size={14} /> Close</button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" aria-pressed={criticalOnly} onClick={() => setCriticalOnly((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold ${criticalOnly ? "border-destructive bg-destructive text-destructive-foreground" : "bg-card hover:bg-secondary"}`}>
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-black text-destructive-foreground" aria-hidden>!</span>
+                    Critical events only
+                  </button>
+                  <button type="button" aria-pressed={hideLow} onClick={() => setHideLow((v) => !v)}
+                    className={`rounded-full border px-3 py-1 text-sm ${hideLow ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-secondary"}`}>
+                    Hide low importance
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {CATEGORIES.map((c) => {
+                    const on = !hidden.has(c.id);
+                    return (
+                      <button key={c.id} type="button" aria-pressed={on} onClick={() => toggleCat(c.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${on ? "bg-card" : "bg-muted text-muted-foreground line-through opacity-70"}`}
+                        style={on ? { borderColor: `var(--cat-${c.id})` } : undefined}>
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: `var(--cat-${c.id})` }} />
+                        {c.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 py-2.5">
+            <button type="button" className="btn btn-primary h-11 justify-center px-5 text-base font-semibold" aria-controls="add-event-panel" onClick={() => setShowAdd(true)}>
               <Plus size={18} /> Add an event
             </button>
+            {hasData && (<>
+              <span className="inline-flex items-center gap-2" role="group" aria-label="Timeline view">
+                <button type="button" aria-pressed={view === "story"} onClick={() => setView("story")}
+                  className={`rounded-full border-2 px-4 py-1.5 text-sm font-bold transition-colors ${view === "story" ? "border-primary bg-primary text-primary-foreground" : "border-primary/20 bg-card hover:bg-secondary"}`}>
+                  Story
+                </button>
+                <select className="field w-auto" aria-label="Other views" value={view === "story" ? "" : view} onChange={(e) => { if (e.target.value) setView(e.target.value as TimelineView); }}>
+                  <option value="" disabled>Other views…</option>
+                  <option value="lanes">Simple (category lanes)</option>
+                  <option value="numbered">Detailed (numbered)</option>
+                </select>
+              </span>
+              <span className="inline-flex flex-wrap items-center gap-1.5 text-sm">
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="font-medium">Focus</span>
+                  <select className="field w-auto" value={focus} onChange={(e) => {
+                    const v = e.target.value; setFocus(v);
+                    if (v === "range") { setFromY(String(yearSpan[0])); setToY(String(yearSpan[1])); }
+                  }}>
+                    <option value="all">Whole timeline</option>
+                    {dobYear !== null && AGE_BANDS.map((b, i) => <option key={b.name} value={`stage:${i}`}>{b.name} (age {b.from}–{b.to})</option>)}
+                    <option value="range">Choose years…</option>
+                  </select>
+                </label>
+                {focus === "range" && (
+                  <span className="inline-flex items-center gap-1">
+                    <select className="field w-auto" aria-label="From year" value={fromY} onChange={(e) => setFromY(e.target.value)}>
+                      {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+                    </select>
+                    <span>to</span>
+                    <select className="field w-auto" aria-label="To year" value={toY} onChange={(e) => setToY(e.target.value)}>
+                      {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+                    </select>
+                  </span>
+                )}
+              </span>
+              <button type="button" className="btn h-10" aria-expanded={showFilters} aria-controls="filters-panel" onClick={() => setShowFilters((v) => !v)}>
+                <SlidersHorizontal size={15} /> Filters
+                {activeFilters > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground" aria-label={`${activeFilters} active`}>{activeFilters}</span>}
+              </button>
+            </>)}
+          <Menu label="Save / Load" placement="top" align="right" icon={<FileText size={15} />} className="btn-strong" badge={dirty && hasData ? <span className="h-2 w-2 rounded-full bg-warning" title="Unsaved changes" /> : null}>
+              {(close) => (<>
+                <MenuItem icon={<Download size={15} />} disabled={!hasData} hint={dirty && hasData ? "You have unsaved changes" : "Keep a copy on this device"} onClick={() => { close(); exportCSV(); }}>Export CSV</MenuItem>
+                <MenuItem icon={<Upload size={15} />} hint="Or drag a CSV onto the page" onClick={() => { close(); openFile(); }}>Import CSV</MenuItem>
+                <MenuItem icon={<FileText size={15} />} onClick={() => { close(); downloadBlob(templateCSV(), "timeline_template.csv"); }}>Download blank template</MenuItem>
+                <MenuItem icon={<Sparkles size={15} />} hint="Fictional data for demonstrations and testing" onClick={() => { close(); loadSample(); }}>Load a sample timeline</MenuItem>
+                <MenuItem icon={<Trash2 size={15} />} disabled={!hasData} hint="Clear the young person's details and every event" onClick={() => { close(); clearAll(); }}>Clear all</MenuItem>
+              </>)}
+            </Menu>
           </div>
         </div>
       )}

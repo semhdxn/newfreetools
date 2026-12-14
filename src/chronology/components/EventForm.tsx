@@ -96,6 +96,7 @@ export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose
           {isPeriod && <label className="inline-flex items-center gap-2"><input type="checkbox" checked={e.ongoing} onChange={(ev) => set("ongoing", ev.target.checked)} /> Ongoing (to {todayISO().split("-").reverse().join("/")})</label>}
         </div>
         <ChipSelect label="Significance" options={SIGNIFICANCE_OPTIONS} value={e.significance} onChange={(v) => set("significance", v)} />
+        <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={!!e.critical} onChange={(e) => set("critical", e.target.checked)} /><span><span className="font-medium">Critical event</span><span className="block text-xs text-muted-foreground">Tick if this was a critical event in the young person's story. You can filter to these on the timeline.</span></span></label>
         <datalist id="uk-towns-e">{UK_LOCATIONS.map((t) => <option key={t} value={t} />)}</datalist>
         <AdditionalInfo hasValue={!!initial && (!!initial.note || initial.approximate || !!initial.wellbeingImpact || !!initial.wellbeingNote)}>
           <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={e.approximate} onChange={(ev) => set("approximate", ev.target.checked)} /> Date approximate</label>

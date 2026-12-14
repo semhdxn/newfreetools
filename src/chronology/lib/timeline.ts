@@ -27,6 +27,8 @@ export interface TimelineEvent {
   note: string;
   wellbeingImpact?: WellbeingImpact | undefined;
   wellbeingNote?: string | undefined;
+  /** Marked by the practitioner as a critical event in the young person's story. */
+  critical?: boolean | undefined;
 }
 
 export const CATEGORIES = [
@@ -184,9 +186,10 @@ export function toCSV(person: Person, events: TimelineEvent[]) {
       e.location,
       e.wellbeingImpact ?? "",
       e.wellbeingNote ?? "",
+      e.critical ? "yes" : "no",
     ]),
   ];
-  return "\uFEFF" + Papa.unparse({ fields: [...COLUMNS, "location", "wellbeing_impact", "wellbeing_note"], data: rows }, { quotes: false, newline: "\r\n" });
+  return "\uFEFF" + Papa.unparse({ fields: [...COLUMNS, "location", "wellbeing_impact", "wellbeing_note", "critical"], data: rows }, { quotes: false, newline: "\r\n" });
 }
 
 export function templateCSV() {
@@ -195,7 +198,7 @@ export function templateCSV() {
     ["event", "Living arrangements", "Foster placement", "Placed with carers", "01/06/2015", "month", "20/09/2018", "day", "no", "no", "high", "Planned move, \"settled well\"", "Leeds"],
     ["event", "Education", "Started school", "Started primary school", "01/01/2014", "year", "", "", "no", "yes", "medium", "Date approximate,\nfrom school records"],
   ];
-  return "\uFEFF" + Papa.unparse({ fields: [...COLUMNS, "location", "wellbeing_impact", "wellbeing_note"], data }, { newline: "\r\n" });
+  return "\uFEFF" + Papa.unparse({ fields: [...COLUMNS, "location", "wellbeing_impact", "wellbeing_note", "critical"], data }, { newline: "\r\n" });
 }
 
 export function downloadBlob(content: Blob | string, filename: string, type = "text/csv;charset=utf-8") {
@@ -308,6 +311,8 @@ export function parseCSV(textRaw: string): ImportResult {
     const sig = (g("significance").toLowerCase() || "medium") as Significance;
     if (!["low", "medium", "high"].includes(sig)) errs.push(`significance must be low/medium/high (got "${g("significance")}")`);
     const wellbeing = wellbeingByValue(g("wellbeing_impact"));
+    const critical = yesNo(g("critical"));
+    if (critical === null) res.warnings.push({ row, message: `critical should be yes/no (got "${g("critical")}") — treated as no` });
     if (g("wellbeing_impact") && !wellbeing) res.warnings.push({ row, message: "Unrecognised wellbeing judgement — left unassessed" });
 
     if (errs.length) { res.errors.push({ row, message: errs.join("; ") }); return; }
@@ -327,6 +332,7 @@ export function parseCSV(textRaw: string): ImportResult {
       note: (r["note"] ?? "").toString(),
       wellbeingImpact: wellbeing?.value,
       wellbeingNote: (r["wellbeing_note"] ?? "").toString(),
+      critical: !!critical,
     });
   });
   if (!res.person) res.warnings.push({ row: 2, message: "No person row found — current details kept" });
@@ -334,4 +340,4 @@ export function parseCSV(textRaw: string): ImportResult {
 }
 
 export const eventKey = (e: TimelineEvent) =>
-  [e.category, e.type.toLowerCase(), e.label, e.location, e.start, e.startPrecision, e.end, e.end ? e.endPrecision : "", e.ongoing, e.approximate, e.significance, e.note, e.wellbeingImpact ?? "", e.wellbeingNote ?? ""].join("\u0001");
+  [e.category, e.type.toLowerCase(), e.label, e.location, e.start, e.startPrecision, e.end, e.end ? e.endPrecision : "", e.ongoing, e.approximate, e.significance, e.note, e.wellbeingImpact ?? "", e.wellbeingNote ?? "", e.critical ? "1" : ""].join("\u0001");

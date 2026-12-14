@@ -88,3 +88,6 @@
 .chron .date-pick { margin-top: 0.5rem; border-radius: 0.5rem; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 0.5rem; }
 .chron .date-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-bottom: 0.5rem; font-size: 0.75rem; color: hsl(var(--muted-foreground)); }
 .chron .date-crumbs button { text-decoration: underline; font-weight: 600; color: hsl(var(--primary)); }
+
+.chron .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.chron .no-scrollbar::-webkit-scrollbar { display: none; }

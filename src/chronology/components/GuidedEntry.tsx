@@ -64,6 +64,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const [error, setError] = useState("");
   const [hasEnd, setHasEnd] = useState(true);
   const [approximate, setApproximate] = useState(false);
+  const [critical, setCritical] = useState(false);
   const [note, setNote] = useState("");
   const [closedNote, setClosedNote] = useState("");
   const [end, setEnd] = useState("");
@@ -93,7 +94,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const applyStep = (n: number) => {
     const c = n > 0 && n < REVIEW ? CATEGORIES[n - 1] : undefined;
     onStep(n); setType(c?.types[0] ?? ""); setLabel(""); setError(""); setEnd(""); setLocation("");
-    setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setNote(""); setClosedNote("");
+    setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setCritical(false); setNote(""); setClosedNote("");
     setHasEnd(!!c && (c.id === "living" || c.id === "education"));
     setPhase("ask"); setLastAdded(null); setDate("");
     window.scrollTo?.(0, 0);
@@ -108,7 +109,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     if (prev) setDate(prev.end || prev.start);
     else if (cat?.id === "living" && person.dob) setDate(person.dob);
     setLabel(""); setEnd(""); setError(""); setLocation("");
-    setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setNote("");
+    setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setCritical(false); setNote("");
     setHasEnd(periodCat);
     setPhase("entry");
   });
@@ -139,7 +140,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     const ev: TimelineEvent = {
       id: newId(), category: cat.id, type, label: label.trim() || type, location: locField ? location.trim() : "",
       start: date, startPrecision: "month", end: useEnd ? end : "", endPrecision: "month",
-      ongoing: false, approximate, significance, note: note.trim(),
+      ongoing: false, approximate, significance, note: note.trim(), critical,
       wellbeingImpact, wellbeingNote: wellbeingNote.trim(),
     };
     onAdd(ev);
@@ -148,7 +149,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     // Straight back to a fresh form that follows on from this one, so several entries can be made in a row.
     fadeTo(() => {
       setDate(ev.end || ev.start); setLabel(""); setEnd(""); setLocation(""); setError("");
-      setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setNote("");
+      setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setCritical(false); setNote("");
       setPhase("entry");
     });
   };
@@ -210,7 +211,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                           <li key={e.id} className="flex items-center justify-between gap-2 py-2">
                             <span className="min-w-0">
                               <span className="text-muted-foreground">{formatDate(e.start, e.startPrecision)}</span> · {displayLabel(e)}
-                              <span className="block text-xs text-muted-foreground">{e.type} · {e.significance} significance</span>
+                              <span className="block text-xs text-muted-foreground">{e.type} · {e.significance} significance{e.critical ? " · Critical event" : ""}</span>
                               <span className="block text-xs text-muted-foreground">Wellbeing: {wellbeingOf(e).label} · practitioner judgement</span>
                             </span>
                             <span className="flex shrink-0 gap-1">
@@ -361,6 +362,9 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                 )}
                 <ChipSelect className="sm:col-span-2" label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
                 <div className="sm:col-span-2">
+                  <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={critical} onChange={(e) => setCritical(e.target.checked)} /><span><span className="font-medium">Critical event</span><span className="block text-xs text-muted-foreground">Tick if this was a critical event in the young person's story. You can filter to these on the timeline.</span></span></label>
+                </div>
+                <div className="sm:col-span-2">
                   <AdditionalInfo hasValue={!!note || approximate || !!wellbeingImpact || !!wellbeingNote}>
                     <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={approximate} onChange={(e) => setApproximate(e.target.checked)} /> Date approximate</label>
                     <div>
@@ -387,7 +391,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                       <li key={e.id} className="flex items-center justify-between gap-2 py-2">
                         <span className="min-w-0">
                           <span className="text-muted-foreground">{formatDate(e.start, e.startPrecision)}{e.end ? ` – ${formatDate(e.end, e.endPrecision)}` : ""}</span> · {displayLabel(e)}
-                          <span className="block text-xs text-muted-foreground">{e.type} · {e.significance} significance</span>
+                          <span className="block text-xs text-muted-foreground">{e.type} · {e.significance} significance{e.critical ? " · Critical event" : ""}</span>
                           <span className="block text-xs text-muted-foreground">Wellbeing: {wellbeingOf(e).label} · practitioner judgement</span>
                         </span>
                         <span className="flex shrink-0 gap-1">

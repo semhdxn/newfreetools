@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
 /** Lightweight disclosure menu. Closes on outside click, Escape, or item click. */
-export function Menu({ label, icon, badge, className, align = "left", children }: { label: string; icon?: ReactNode; badge?: ReactNode; className?: string; align?: "left" | "right"; children: (close: () => void) => ReactNode }) {
+export function Menu({ label, icon, badge, className, align = "left", placement = "bottom", children }: { label: string; icon?: ReactNode; badge?: ReactNode; className?: string; align?: "left" | "right"; placement?: "bottom" | "top"; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -19,7 +19,7 @@ export function Menu({ label, icon, badge, className, align = "left", children }
         {icon}{label}{badge}<ChevronDown size={14} />
       </button>
       {open && (
-        <div role="menu" className={`fixed inset-x-4 z-40 mt-2 rounded-xl sm:absolute sm:inset-x-auto ${align === "right" ? "sm:right-0" : "sm:left-0"} sm:w-64 border bg-card p-1.5 shadow-soft`}>
+        <div role="menu" className={`fixed inset-x-4 z-50 rounded-xl sm:absolute sm:inset-x-auto ${align === "right" ? "sm:right-0" : "sm:left-0"} sm:w-64 border bg-card p-1.5 shadow-soft ${placement === "top" ? "bottom-[calc(var(--bar-h,5rem)+0.5rem)] sm:bottom-full sm:mb-2" : "mt-2"}`}>
           {children(() => setOpen(false))}
         </div>
       )}

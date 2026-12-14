@@ -20,6 +20,7 @@ const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.name, ac
 export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
   const [date, setDate] = useState("");
   const [approximate, setApproximate] = useState(false);
+  const [critical, setCritical] = useState(false);
   const [category, setCategory] = useState("living");
   const [type, setType] = useState<string>(catById("living").types[0]);
   const [label, setLabel] = useState("");
@@ -46,10 +47,10 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
     onAdd({
       id: newId(), category, type, label: label.trim() || type, location: locField ? location.trim() : "",
       start: date, startPrecision: "month", end: useEnd ? end : "", endPrecision: "month",
-      ongoing: false, approximate, significance, note: note.trim(),
+      ongoing: false, approximate, significance, note: note.trim(), critical,
       wellbeingImpact, wellbeingNote: wellbeingNote.trim(),
     });
-    setLabel(""); setEnd(""); setLocation(""); setNote(""); setApproximate(false);
+    setLabel(""); setEnd(""); setLocation(""); setNote(""); setApproximate(false); setCritical(false);
     setWellbeingImpact(undefined); setWellbeingNote("");
   };
 
@@ -97,6 +98,7 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
           </div>
         )}
         <ChipSelect label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
+        <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={critical} onChange={(e) => setCritical(e.target.checked)} /><span><span className="font-medium">Critical event</span><span className="block text-xs text-muted-foreground">Tick if this was a critical event in the young person's story. You can filter to these on the timeline.</span></span></label>
         <AdditionalInfo hasValue={!!note || approximate || !!wellbeingImpact || !!wellbeingNote}>
           <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={approximate} onChange={(e) => setApproximate(e.target.checked)} /> Date approximate</label>
           <div>
