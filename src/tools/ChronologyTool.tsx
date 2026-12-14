@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ChevronDown, ChevronUp, Download, FileText, Image as ImageIcon, Globe, ListChecks, Lock, Pencil, Plus, Printer, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { AGE_BANDS, TimelineSheet, type TimelineView } from "@/chronology/components/TimelineSheet";
 import { ExportOptionsDialog, type ExportOpts } from "@/chronology/components/ExportOptionsDialog";
-import { ScrollFrame } from "@/chronology/components/ScrollFrame";
+import { ScrollFrame, withStaticAxis } from "@/chronology/components/ScrollFrame";
 import { TimelineSummary } from "@/chronology/components/TimelineSummary";
 import { EventForm } from "@/chronology/components/EventForm";
 import { QuickEntry } from "@/chronology/components/QuickEntry";
@@ -48,7 +48,7 @@ export default function ChronologyTool() {
   const [dragging, setDragging] = useState(false);
   const [paper, setPaper] = useState<"a4" | "a3">("a4");
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<TimelineView>("story");
+  const [view, setView] = useState<TimelineView>("lanes");
   const [criticalOnly, setCriticalOnly] = useState(false);
   const [hideLow, setHideLow] = useState(false);
   const [simple, setSimple] = useState(false);
@@ -61,6 +61,9 @@ export default function ChronologyTool() {
   const [showSummary, setShowSummary] = useState(false);
   const [showEvents, setShowEvents] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [showYears, setShowYears] = useState(false);
+  const [draftFrom, setDraftFrom] = useState("");
+  const [draftTo, setDraftTo] = useState("");
   const [undoEvs, setUndoEvs] = useState<TimelineEvent[]>([]);
   const [step, setStep] = useState(0);
   const [sticky, setSticky] = useState<{ category: string; type: string; significance: TimelineEvent["significance"] }>({ category: "", type: "", significance: "medium" });
@@ -181,7 +184,7 @@ export default function ChronologyTool() {
     const { toPng } = await import("html-to-image");
     const node = sheetRef.current!;
     const bg = getComputedStyle(node).backgroundColor;
-    return toPng(node, { pixelRatio: ratio ?? safeRatio(node), backgroundColor: bg, width: node.scrollWidth, height: node.scrollHeight });
+    return withStaticAxis(() => toPng(node, { pixelRatio: ratio ?? safeRatio(node), backgroundColor: bg, width: node.scrollWidth, height: node.scrollHeight }));
   };
 
   const exportPNG = async () => {
@@ -283,7 +286,7 @@ export default function ChronologyTool() {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await new Promise((r) => setTimeout(r, 150));
       const { toJpeg } = await import("html-to-image");
-      const snap = (n: HTMLElement) => toJpeg(n, { quality: 0.85, pixelRatio: safeRatio(n), backgroundColor: getComputedStyle(n).backgroundColor, width: n.scrollWidth, height: n.scrollHeight });
+      const snap = (n: HTMLElement) => withStaticAxis(() => toJpeg(n, { quality: 0.85, pixelRatio: safeRatio(n), backgroundColor: getComputedStyle(n).backgroundColor, width: n.scrollWidth, height: n.scrollHeight }));
       const tlRatio = safeRatio(sheetRef.current!);
       const tl = await snap(sheetRef.current!);
       const sm = summaryRef.current ? await snap(summaryRef.current) : "";
@@ -371,13 +374,13 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
       <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Open a saved chronology CSV" onChange={(e) => readFile(e.target.files?.[0])} />
       {mode === "timeline" && (<>
       {mode === "timeline" && headerSlot && createPortal(
-        <div className="no-print flex min-w-0 flex-1 items-center gap-3 border-l pl-3 sm:pl-4">
-          <div className="min-w-0 flex-1">
-            <h1 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-base font-extrabold leading-tight sm:text-xl">
+        <div className="no-print flex min-w-0 flex-1 items-center justify-end gap-3">
+          <div className="min-w-0 text-right">
+            <h1 className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-base font-extrabold leading-tight sm:text-xl">
               <span>Chronology Builder</span>
               {person.label && <span className="rounded-full bg-accent px-2.5 py-0.5 text-sm font-bold text-accent-foreground">{person.label}</span>}
             </h1>
-            <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+            <p className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
               {person.dob && <span>Born {formatDate(person.dob, person.dobPrecision)}</span>}
               {person.preparedBy && <span>Prepared by {person.preparedBy}</span>}
               <button type="button" className="inline-flex items-center gap-1 font-medium text-primary underline" aria-expanded={personOpen} onClick={() => setShowPerson(true)}>
@@ -388,9 +391,9 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
           <span className="shrink-0 whitespace-nowrap">
           <Menu label="Menu" align="right">
             {(close) => (<>
-              <MenuItem icon={<BookOpen size={15} />} hint="What this tool does and how it works" onClick={() => { close(); setMode("intro"); }}>Introduction</MenuItem>
-              <MenuItem icon={<ListChecks size={15} />} hint="Go back to the guided questions" onClick={() => { close(); setMode("guided"); }}>Back to step by step</MenuItem>
-              <MenuItem icon={<RotateCcw size={15} />} hint="Clears all details and events, then begins again" onClick={() => { close(); startOver(); }}>Start again</MenuItem>
+              <MenuItem icon={<BookOpen size={15} />} onClick={() => { close(); setMode("intro"); }}>Introduction</MenuItem>
+              <MenuItem icon={<ListChecks size={15} />} onClick={() => { close(); setMode("guided"); }}>Back to questions</MenuItem>
+              <MenuItem icon={<RotateCcw size={15} />} hint="Clears data and resets" onClick={() => { close(); startOver(); }}>Start again</MenuItem>
             </>)}
           </Menu>
           </span>
@@ -437,7 +440,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
         {!events.length && (
           <div className="panel space-y-3 text-center text-sm text-muted-foreground">
-            <p>No events yet. Use "Add an event" in the bar below, or drag a CSV file anywhere onto this page to import it.</p>
+            <p>No events yet. Use the + button in the bar below, or drag a CSV file anywhere onto this page to import it.</p>
             <button type="button" className="btn btn-primary" onClick={loadSample}><Sparkles size={15} /> Load a sample timeline</button>
           </div>
         )}
@@ -582,6 +585,22 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
       {mode === "timeline" && (
         <div ref={barRef} className="no-print fixed inset-x-0 bottom-0 z-40 border-t bg-card shadow-card">
+          {showYears && hasData && (
+            <div id="years-panel" role="dialog" aria-label="Choose years" className="fade-in absolute inset-x-0 bottom-full border-t bg-card shadow-card">
+              <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
+                <span className="text-sm font-semibold">Show years</span>
+                <select className="field w-auto" aria-label="From year" value={draftFrom} onChange={(e) => setDraftFrom(e.target.value)}>
+                  {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+                </select>
+                <span className="text-sm">to</span>
+                <select className="field w-auto" aria-label="To year" value={draftTo} onChange={(e) => setDraftTo(e.target.value)}>
+                  {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+                </select>
+                <button type="button" className="btn btn-primary h-10" onClick={() => { setFromY(draftFrom); setToY(draftTo); setFocus("range"); setShowYears(false); }}>Show these years</button>
+                <button type="button" className="btn h-10" onClick={() => setShowYears(false)}><X size={14} /> Cancel</button>
+              </div>
+            </div>
+          )}
           {showFilters && hasData && (
             <div id="filters-panel" className="fade-in absolute inset-x-0 bottom-full max-h-[60vh] overflow-y-auto border-t bg-card shadow-card">
               <div className="mx-auto max-w-7xl space-y-3 px-4 py-3">
@@ -617,15 +636,15 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
             </div>
           )}
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 py-2.5">
-            <button type="button" className="btn btn-primary h-11 justify-center px-5 text-base font-semibold" aria-controls="add-event-panel" onClick={() => setShowAdd(true)}>
-              <Plus size={18} /> Add an event
+            <button type="button" className="btn btn-primary h-11 w-11 justify-center p-0" aria-label="Add an event" title="Add an event" aria-controls="add-event-panel" onClick={() => setShowAdd(true)}>
+              <Plus size={22} strokeWidth={2.6} />
             </button>
             {hasData && (<>
               <label className="inline-flex items-center gap-1.5">
                 <span className="text-xs font-medium text-muted-foreground">View</span>
                 <select className="field w-auto" value={view} onChange={(e) => setView(e.target.value as TimelineView)}>
-                  <option value="story">Story</option>
                   <option value="lanes">Simple (category lanes)</option>
+                  <option value="story">Story</option>
                   <option value="numbered">Detailed (numbered)</option>
                 </select>
               </label>
@@ -633,27 +652,23 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
                 <label className="inline-flex items-center gap-1.5">
                   <span className="font-medium">Focus</span>
                   <select className="field w-auto" value={focus} onChange={(e) => {
-                    const v = e.target.value; setFocus(v);
-                    if (v === "range") { setFromY(String(yearSpan[0])); setToY(String(yearSpan[1])); }
+                    const v = e.target.value;
+                    if (v === "pick" || v === "range") {
+                      // Years are chosen in a pop-up, like Filters.
+                      setDraftFrom(fromY || String(yearSpan[0])); setDraftTo(toY || String(yearSpan[1]));
+                      setShowFilters(false); setShowYears(true);
+                      return;
+                    }
+                    setFocus(v); setShowYears(false);
                   }}>
                     <option value="all">Whole timeline</option>
                     {dobYear !== null && AGE_BANDS.map((b, i) => <option key={b.name} value={`stage:${i}`}>{b.name} (age {b.from}–{b.to})</option>)}
-                    <option value="range">Choose years…</option>
+                    {focus === "range" && fromY && toY && <option value="range">Custom ({Math.min(Number(fromY), Number(toY))}–{Math.max(Number(fromY), Number(toY))})</option>}
+                    <option value="pick">Choose years…</option>
                   </select>
                 </label>
-                {focus === "range" && (
-                  <span className="inline-flex items-center gap-1">
-                    <select className="field w-auto" aria-label="From year" value={fromY} onChange={(e) => setFromY(e.target.value)}>
-                      {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
-                    </select>
-                    <span>to</span>
-                    <select className="field w-auto" aria-label="To year" value={toY} onChange={(e) => setToY(e.target.value)}>
-                      {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
-                    </select>
-                  </span>
-                )}
               </span>
-              <button type="button" className="btn h-10" aria-expanded={showFilters} aria-controls="filters-panel" onClick={() => setShowFilters((v) => !v)}>
+              <button type="button" className="btn h-10" aria-expanded={showFilters} aria-controls="filters-panel" onClick={() => { setShowYears(false); setShowFilters((v) => !v); }}>
                 <SlidersHorizontal size={15} /> Filters
                 {activeFilters > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground" aria-label={`${activeFilters} active`}>{activeFilters}</span>}
               </button>

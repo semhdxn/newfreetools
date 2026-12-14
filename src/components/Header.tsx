@@ -13,7 +13,7 @@ export function Header() {
 
   return (
     <header className="w-full border-b border-border bg-white">
-      <div className="mx-auto flex w-full max-w-4xl items-center gap-3 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex w-full max-w-4xl items-center gap-3 px-4 py-3 sm:px-6 has-[#header-slot>*]:max-w-7xl sm:has-[#header-slot>*]:px-4">
         <Link to="/" className="flex items-center">
           <img
             src="/logo.png"
@@ -22,7 +22,7 @@ export function Header() {
           />
         </Link>
         {/* Tools can place their own title and controls beside the logo (see ChronologyTool). */}
-        <div id="header-slot" className="flex min-w-0 flex-1 items-center" />
+        <div id="header-slot" className="flex min-w-0 flex-1 items-center justify-end" />
       </div>
     </header>
   );

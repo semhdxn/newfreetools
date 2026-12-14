@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+/** Run an export with the dates bar in its normal place (the live page offsets it while scrolling). */
+export async function withStaticAxis<T>(fn: () => Promise<T>): Promise<T> {
+  document.documentElement.classList.add("chron-static");
+  await new Promise((r) => requestAnimationFrame(() => r(null)));
+  try { return await fn(); } finally { document.documentElement.classList.remove("chron-static"); }
+}
+
 /**
  * Horizontal scroller with no scrollbar. Round buttons at the left and right edges scroll the
  * content in that direction, and only appear when there is more to see that way.
@@ -26,12 +33,46 @@ export function ScrollFrame({ children, label }: { children: ReactNode; label: s
     return () => ro.disconnect();
   }, [update]);
 
-  const go = (dir: -1 | 1) => scroller.current?.scrollBy({ left: dir * Math.max(200, scroller.current.clientWidth * 0.8), behavior: "smooth" });
+  // The dates bar follows the page as you scroll down, until the bottom of the timeline is reached.
+  // (position: sticky can't do this, because the horizontal scroller traps it.)
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const place = () => {
+      raf = 0;
+      const f = frame.current, sc = scroller.current;
+      if (!f || !sc) return;
+      const axes = sc.querySelectorAll<HTMLElement>(".chron-axis");
+      // The bar stops at the bottom of the timeline itself, above the key.
+      const key = sc.querySelector<HTMLElement>("[data-icon-key]");
+      const limit = (key ?? sc).getBoundingClientRect()[key ? "top" : "bottom"];
+      axes.forEach((a) => {
+        const cur = Number(a.dataset.off || 0);
+        const natural = a.getBoundingClientRect().top - cur;
+        const off = Math.max(0, Math.min(-natural, limit - natural - a.offsetHeight - 6));
+        a.dataset.off = String(off);
+        a.style.transform = off > 0 ? `translateY(${off}px)` : "";
+        a.style.zIndex = off > 0 ? "25" : "";
+        a.style.boxShadow = off > 0 ? "0 2px 4px -2px rgba(0,0,0,.25)" : "";
+      });
+    };
+    const onScroll = place;
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    place();
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+
+  // A short step (about three years of a standard timeline) so one press moves a little, not a whole screen.
+  const go = (dir: -1 | 1) => {
+    const el = scroller.current;
+    if (el) el.scrollBy({ left: dir * Math.min(360, Math.max(160, el.clientWidth * 0.25)), behavior: "smooth" });
+  };
 
   const arrow = "no-print absolute top-1/2 z-30 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border bg-card text-foreground shadow-card transition-opacity hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
 
   return (
-    <div className="relative mt-3 rounded-xl border shadow-card">
+    <div ref={frame} className="relative mt-3 rounded-xl border shadow-card">
       <div ref={scroller} onScroll={update} tabIndex={0} role="region" aria-label={label} className="no-scrollbar overflow-x-auto rounded-xl">
         {children}
       </div>

@@ -113,7 +113,7 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
   }).filter((b): b is NonNullable<typeof b> => !!b);
 
   const Axis = (
-    <div className="relative" style={{ height: AXIS_H }}>
+    <div className="chron-axis relative bg-card" style={{ height: AXIS_H }}>
       {bands.map((b) => (
         <div key={b.name} className="absolute top-0 flex h-5 items-center justify-center overflow-hidden rounded-full border text-[10px] font-bold uppercase tracking-wider"
           style={{ left: b.a + 1, width: b.z - b.a - 2, backgroundColor: tint(b.tone, 16), borderColor: tint(b.tone, 35), color: `color-mix(in oklab, var(--cat-${b.tone}) 70%, hsl(var(--foreground)))` }}>
@@ -615,7 +615,7 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
       </div>}
 
       {visible.length > 0 && (
-        <div data-icon-key className="mt-2 border-t pt-1.5">
+        <div data-icon-key className="sticky left-0 mt-2 max-w-[calc(100vw-4rem)] border-t pt-1.5">
           <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Icon key</p>
           <div className="flex max-w-[1400px] flex-wrap gap-x-4 gap-y-0.5 text-[10px]">
             {[...new Map(visible.map((e) => [`${e.category}|${e.type.trim().toLowerCase()}`, e])).values()]
@@ -659,7 +659,7 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
         </div>
       )}
 
-      <p className="mt-2 border-t pt-1.5 text-[10px] text-muted-foreground">
+      <p className="sticky left-0 mt-2 max-w-[calc(100vw-4rem)] border-t pt-1.5 text-[10px] text-muted-foreground">
         Confidential. Contains sensitive personal information. Handle in line with your organisation's data protection policy.
       </p>
     </div>

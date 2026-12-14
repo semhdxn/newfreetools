@@ -1,9 +1,10 @@
 import { milesBetween } from "@/chronology/lib/locations";
 import { todayISO, yearFrac, type TimelineEvent } from "@/chronology/lib/timeline";
 
-/** Point events of these types are drawn as small marker icons on the lane, stacked per month. */
+/** Point events of these types are drawn as small marker icons on the lane, stacked per month (unless high importance or critical). */
 const MARKER_TYPES = ["suspension", "exclusion", "missing episode", "police involvement", "self-harm incident", "hospital admission", "attendance concern"];
-export const isMarker = (e: TimelineEvent) => !e.end && !e.ongoing && MARKER_TYPES.includes(e.type.trim().toLowerCase());
+/** Important or critical events always get a full labelled card, never just an icon. */
+export const isMarker = (e: TimelineEvent) => !e.end && !e.ongoing && e.significance !== "high" && !e.critical && MARKER_TYPES.includes(e.type.trim().toLowerCase());
 
 const t = (e: TimelineEvent) => e.type.trim().toLowerCase();
 const isSchool = (e: TimelineEvent) => e.category === "education" && (t(e) === "started school" || t(e) === "changed school");
