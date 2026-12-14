@@ -582,7 +582,9 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
 
   return (
     <div ref={ref} className="print-sheet w-max bg-card px-6 py-4 text-card-foreground">
-      <div className="mb-2 flex items-end justify-between gap-10 border-b-2 border-foreground pb-2">
+      <div className="mb-2 border-b-2 border-foreground pb-2">
+      {/* Pinned to the left edge and capped to the screen width, so the key stays in view however wide the timeline is. */}
+      <div className="sticky left-0 flex max-w-[calc(100vw-4rem)] flex-wrap items-end justify-between gap-x-10 gap-y-2">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{simple ? "Chronology overview" : "Chronology"}{focusText ? ` · ${focusText}` : ""}{hideLow ? " · low importance hidden" : ""}</p>
           <h2 className="text-xl font-semibold">{person.label || "—"}</h2>
@@ -609,6 +611,7 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
           <span className="inline-flex items-center gap-1 text-muted-foreground"><span className="inline-block h-3 w-6 rounded-full border border-dashed border-muted-foreground" style={{ backgroundImage: "repeating-linear-gradient(45deg, color-mix(in oklab, hsl(var(--muted-foreground)) 30%, transparent) 0 3px, transparent 3px 6px)" }} /> unknown gap</span>
           {todayX !== null && <span className="inline-flex items-center gap-1 text-muted-foreground"><span className="inline-block h-3 border-l-2 border-primary" /> today</span>}
         </div>
+      </div>
       </div>
 
       {simple && <p className="mb-2 text-xs">{counts.homeMoves} home moves · {counts.educationChanges} education changes · {counts.significantEvents} high-significance events · {counts.unassessed} wellbeing impacts unassessed</p>}
