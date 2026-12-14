@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
+import { createPortal } from "react-dom";
 import "@/chronology/chron.css";
 import { TestingNotice } from "@/chronology/components/TestingNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CalendarRange, ChevronDown, ChevronUp, Download, FileText, Image as ImageIcon, Globe, ListChecks, Lock, Pencil, Plus, Printer, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronUp, Download, FileText, Image as ImageIcon, Globe, ListChecks, Lock, Pencil, Plus, Printer, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { AGE_BANDS, TimelineSheet, type TimelineView } from "@/chronology/components/TimelineSheet";
 import { ExportOptionsDialog, type ExportOpts } from "@/chronology/components/ExportOptionsDialog";
 import { ScrollFrame } from "@/chronology/components/ScrollFrame";
@@ -66,6 +67,8 @@ export default function ChronologyTool() {
   const [formSeq, setFormSeq] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setHeaderSlot(document.getElementById("header-slot")); }, []);
   const [barH, setBarH] = useState(80);
   const sheetRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -367,36 +370,47 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
     >
       <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Open a saved chronology CSV" onChange={(e) => readFile(e.target.files?.[0])} />
       {mode === "timeline" && (<>
-      <header className="no-print border-b bg-card">
-        <div className="mx-auto max-w-7xl space-y-3 px-4 py-4">
-          <Link to="/" className="inline-block text-sm font-medium text-muted-foreground hover:text-foreground">← All tools</Link>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><CalendarRange size={20} /></span>
-            <div className="min-w-0 flex-1 basis-48">
-              <h1 className="text-xl font-extrabold sm:text-2xl">Chronology Builder</h1>
-              <p className="text-xs text-muted-foreground">Build a clear timeline of a young person's history.</p>
-            </div>
-            <span className="ml-auto shrink-0">
-              <Menu label="Menu" align="right">
-                {(close) => (<>
-                  <MenuItem icon={<BookOpen size={15} />} hint="What this tool does and how it works" onClick={() => { close(); setMode("intro"); }}>Introduction</MenuItem>
-                  <MenuItem icon={<ListChecks size={15} />} hint="Go back to the guided questions" onClick={() => { close(); setMode("guided"); }}>Back to step by step</MenuItem>
-                  <MenuItem icon={<RotateCcw size={15} />} hint="Clears all details and events, then begins again" onClick={() => { close(); startOver(); }}>Start again</MenuItem>
-                </>)}
-              </Menu>
-            </span>
+      {mode === "timeline" && headerSlot && createPortal(
+        <div className="no-print flex min-w-0 flex-1 items-center gap-3 border-l pl-3 sm:pl-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-base font-extrabold leading-tight sm:text-xl">
+              <span>Chronology Builder</span>
+              {person.label && <span className="rounded-full bg-accent px-2.5 py-0.5 text-sm font-bold text-accent-foreground">{person.label}</span>}
+            </h1>
+            <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+              {person.dob && <span>Born {formatDate(person.dob, person.dobPrecision)}</span>}
+              {person.preparedBy && <span>Prepared by {person.preparedBy}</span>}
+              <button type="button" className="inline-flex items-center gap-1 font-medium text-primary underline" aria-expanded={personOpen} onClick={() => setShowPerson(true)}>
+                <Pencil size={11} /> {person.label || person.dob || person.preparedBy ? "Change details" : "Add details"}
+              </button>
+            </p>
           </div>
-          <p role="note" className="flex items-start gap-2 rounded-xl bg-notice px-3 py-2 text-xs text-notice-foreground sm:text-sm">
-            <Lock size={15} className="mt-0.5 shrink-0" />
+          <span className="shrink-0 whitespace-nowrap">
+          <Menu label="Menu" align="right">
+            {(close) => (<>
+              <MenuItem icon={<BookOpen size={15} />} hint="What this tool does and how it works" onClick={() => { close(); setMode("intro"); }}>Introduction</MenuItem>
+              <MenuItem icon={<ListChecks size={15} />} hint="Go back to the guided questions" onClick={() => { close(); setMode("guided"); }}>Back to step by step</MenuItem>
+              <MenuItem icon={<RotateCcw size={15} />} hint="Clears all details and events, then begins again" onClick={() => { close(); startOver(); }}>Start again</MenuItem>
+            </>)}
+          </Menu>
+          </span>
+        </div>,
+        headerSlot,
+      )}
+      <header className="no-print border-b bg-card">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
+          <Link to="/" className="text-sm font-medium text-muted-foreground hover:text-foreground">← All tools</Link>
+          <p role="note" className="flex min-w-0 flex-1 items-start gap-1.5 text-xs text-muted-foreground">
+            <Lock size={13} className="mt-0.5 shrink-0" />
             <span>Nothing you enter leaves this device or is saved. Closing this tab clears everything. Use Export CSV to keep a copy.</span>
           </p>
-          <TestingNotice />
+          {dirty && hasData && <span className="text-xs font-medium text-warning">Unsaved changes. Export CSV to keep them.</span>}
         </div>
       </header>
 
       <main className="no-print mx-auto max-w-7xl space-y-3 px-4 py-3">
           <>
-        {personOpen ? (
+        {personOpen && (
           <section className="panel fade-in space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Young person's details</h2>
@@ -414,33 +428,8 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
               </div>
             </div>
           </section>
-        ) : (
-          <section className="panel flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
-            <span className="text-lg font-extrabold">{person.label || "No reference set"}</span>
-            <span className="text-sm text-muted-foreground">{person.dob ? `Born ${formatDate(person.dob, person.dobPrecision)}` : "No date of birth"}</span>
-            <span className="text-sm text-muted-foreground">{person.preparedBy ? `Prepared by ${person.preparedBy}` : "No preparer set"}</span>
-            <button type="button" className="btn ml-auto h-8 px-2.5" aria-expanded={false} onClick={() => setShowPerson(true)}><Pencil size={14} /> Change details</button>
-          </section>
         )}
 
-        <section className="flex flex-wrap items-center gap-2">
-          <Menu label="Download / Print" icon={<Printer size={15} />} className="btn-strong">
-            {(close) => (<>
-              <div className="px-2.5 pb-2 pt-1">
-                <span className="label">Paper size</span>
-                <select className="field" value={paper} onChange={(e) => setPaper(e.target.value as "a4" | "a3")} aria-label="Paper size">
-                  <option value="a4">A4 landscape</option><option value="a3">A3 landscape</option>
-                </select>
-              </div>
-              <MenuItem icon={<ImageIcon size={15} />} disabled={busy} onClick={() => { close(); exportPNG(); }}>Export PNG</MenuItem>
-              <MenuItem icon={<FileText size={15} />} disabled={busy || !events.length} hint="Portrait pages: a few years of timeline with the event details underneath. Best for long histories" onClick={() => { close(); setPdfOpts({ notes: true, ids: true, towns: true }); }}>Export PDF report (paged)</MenuItem>
-              <MenuItem icon={<FileText size={15} />} disabled={busy} hint="The whole timeline on one landscape page, plus an event list" onClick={() => { close(); exportSimplePDF(); }}>Export PDF overview (one page)</MenuItem>
-              <MenuItem icon={<Globe size={15} />} disabled={busy} hint="Full detail with dates and notes; opens offline in any browser" onClick={() => { close(); setHtmlOpts({ notes: true, ids: true, towns: true }); }}>Export detailed HTML</MenuItem>
-              <MenuItem icon={<Printer size={15} />} onClick={() => { close(); print(); }}>Print</MenuItem>
-            </>)}
-          </Menu>
-          {dirty && hasData && <span className="text-xs text-warning">Unsaved changes. Export CSV to keep them.</span>}
-        </section>
 
         {dragging && (
           <div className="rounded-xl border-2 border-dashed border-primary bg-accent/10 p-6 text-center text-sm">Drop CSV to import (read on this device only)</div>
@@ -576,6 +565,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
         <ImportPreview fileName={pending.name} result={pending.result} hasExisting={hasData} onCancel={() => setPending(null)} onConfirm={confirmImport} />
       )}
       <footer className="no-print mx-auto max-w-7xl px-4 pb-8 pt-2 text-xs text-muted-foreground">
+        {mode === "timeline" && <TestingNotice className="mb-4" />}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-4">
           <Link className="underline hover:text-foreground" to="/privacy">Privacy Policy</Link>
           <Link className="underline hover:text-foreground" to="/faq">FAQs</Link>
@@ -631,17 +621,14 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
               <Plus size={18} /> Add an event
             </button>
             {hasData && (<>
-              <span className="inline-flex items-center gap-2" role="group" aria-label="Timeline view">
-                <button type="button" aria-pressed={view === "story"} onClick={() => setView("story")}
-                  className={`rounded-full border-2 px-4 py-1.5 text-sm font-bold transition-colors ${view === "story" ? "border-primary bg-primary text-primary-foreground" : "border-primary/20 bg-card hover:bg-secondary"}`}>
-                  Story
-                </button>
-                <select className="field w-auto" aria-label="Other views" value={view === "story" ? "" : view} onChange={(e) => { if (e.target.value) setView(e.target.value as TimelineView); }}>
-                  <option value="" disabled>Other views…</option>
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">View</span>
+                <select className="field w-auto" value={view} onChange={(e) => setView(e.target.value as TimelineView)}>
+                  <option value="story">Story</option>
                   <option value="lanes">Simple (category lanes)</option>
                   <option value="numbered">Detailed (numbered)</option>
                 </select>
-              </span>
+              </label>
               <span className="inline-flex flex-wrap items-center gap-1.5 text-sm">
                 <label className="inline-flex items-center gap-1.5">
                   <span className="font-medium">Focus</span>
@@ -671,6 +658,21 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
                 {activeFilters > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground" aria-label={`${activeFilters} active`}>{activeFilters}</span>}
               </button>
             </>)}
+          <Menu label="Download / Print" placement="top" align="right" icon={<Printer size={15} />} className="btn-strong">
+            {(close) => (<>
+              <div className="px-2.5 pb-2 pt-1">
+                <span className="label">Paper size</span>
+                <select className="field" value={paper} onChange={(e) => setPaper(e.target.value as "a4" | "a3")} aria-label="Paper size">
+                  <option value="a4">A4 landscape</option><option value="a3">A3 landscape</option>
+                </select>
+              </div>
+              <MenuItem icon={<ImageIcon size={15} />} disabled={busy} onClick={() => { close(); exportPNG(); }}>Export PNG</MenuItem>
+              <MenuItem icon={<FileText size={15} />} disabled={busy || !events.length} hint="Portrait pages: a few years of timeline with the event details underneath. Best for long histories" onClick={() => { close(); setPdfOpts({ notes: true, ids: true, towns: true }); }}>Export PDF report (paged)</MenuItem>
+              <MenuItem icon={<FileText size={15} />} disabled={busy} hint="The whole timeline on one landscape page, plus an event list" onClick={() => { close(); exportSimplePDF(); }}>Export PDF overview (one page)</MenuItem>
+              <MenuItem icon={<Globe size={15} />} disabled={busy} hint="Full detail with dates and notes; opens offline in any browser" onClick={() => { close(); setHtmlOpts({ notes: true, ids: true, towns: true }); }}>Export detailed HTML</MenuItem>
+              <MenuItem icon={<Printer size={15} />} onClick={() => { close(); print(); }}>Print</MenuItem>
+            </>)}
+          </Menu>
           <Menu label="Save / Load" placement="top" align="right" icon={<FileText size={15} />} className="btn-strong" badge={dirty && hasData ? <span className="h-2 w-2 rounded-full bg-warning" title="Unsaved changes" /> : null}>
               {(close) => (<>
                 <MenuItem icon={<Download size={15} />} disabled={!hasData} hint={dirty && hasData ? "You have unsaved changes" : "Keep a copy on this device"} onClick={() => { close(); exportCSV(); }}>Export CSV</MenuItem>

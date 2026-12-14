@@ -588,7 +588,7 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
   return (
     <div ref={ref} className="print-sheet w-max bg-card px-6 py-4 text-card-foreground">
       <div className="mb-2 border-b-2 border-foreground pb-2">
-      {/* Pinned to the left edge and capped to the screen width, so the key stays in view however wide the timeline is. */}
+      {/* Pinned to the left edge and capped to the screen width, so the title stays in view however wide the timeline is. */}
       <div className="sticky left-0 flex max-w-[calc(100vw-4rem)] flex-wrap items-end justify-between gap-x-10 gap-y-2">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{simple ? "Chronology overview" : "Chronology"}{focusText ? ` · ${focusText}` : ""}{hideLow ? " · low importance hidden" : ""}</p>
@@ -597,24 +597,6 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
             {person.dob ? `Date of birth: ${formatDate(person.dob, person.dobPrecision)} · ` : ""}
             Prepared by: {person.preparedBy || "—"} · Date prepared: {formatDate(today, "day")}
           </p>
-        </div>
-        <div className="flex max-w-xl flex-wrap justify-end gap-x-4 gap-y-1.5 text-xs">
-          {visibleCats.map((c) => {
-            const Icon = categoryIcon(c.id);
-            return (
-              <span key={c.id} className="inline-flex items-center gap-1.5">
-                <span className="inline-flex h-4 w-4 items-center justify-center rounded-full text-card" style={{ backgroundColor: col(c.id) }}><Icon size={9} /></span>
-                {c.name}
-              </span>
-            );
-          })}
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="inline-block h-4 w-4 rounded-full border-2 border-dashed border-muted-foreground" /> approximate</span>
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-primary-foreground"><Star size={8} fill="currentColor" strokeWidth={0} /></span> high importance (ringed)</span>
-          <span className="text-muted-foreground">Faded = low importance</span>
-          <span className="inline-flex items-center gap-1 text-muted-foreground"><span className="rounded-full border px-1 text-[9px] font-bold">×2</span> repeated incidents in a month</span>
-          <span className="inline-flex items-center gap-1 text-muted-foreground"><ArrowRight size={11} strokeWidth={2.6} /> moved home — miles straight line</span>
-          <span className="inline-flex items-center gap-1 text-muted-foreground"><span className="inline-block h-3 w-6 rounded-full border border-dashed border-muted-foreground" style={{ backgroundImage: "repeating-linear-gradient(45deg, color-mix(in oklab, hsl(var(--muted-foreground)) 30%, transparent) 0 3px, transparent 3px 6px)" }} /> unknown gap</span>
-          {todayX !== null && <span className="inline-flex items-center gap-1 text-muted-foreground"><span className="inline-block h-3 border-l-2 border-primary" /> today</span>}
         </div>
       </div>
       </div>
@@ -647,6 +629,27 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
                   </span>
                 );
               })}
+          </div>
+          <div className="mt-2 flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-1 text-[10px]">
+            {visibleCats.map((c) => {
+              const Icon = categoryIcon(c.id);
+              return (
+                <span key={c.id} className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex h-4 w-4 items-center justify-center rounded-full text-card" style={{ backgroundColor: col(c.id) }}><Icon size={9} /></span>
+                  {c.name}
+                </span>
+              );
+            })}
+          </div>
+          <div className="mt-2 flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5"><span className="inline-block h-4 w-4 rounded-full border-2 border-dashed border-muted-foreground" /> approximate date</span>
+            <span className="inline-flex items-center gap-1.5"><span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-primary-foreground"><Star size={8} fill="currentColor" strokeWidth={0} /></span> high importance (ringed)</span>
+            <span>Faded = low importance</span>
+            <span className="inline-flex items-center gap-1.5"><span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-destructive text-[9px] font-black leading-none text-destructive-foreground">!</span> critical event</span>
+            <span className="inline-flex items-center gap-1"><span className="rounded-full border px-1 text-[9px] font-bold">×2</span> repeated incidents in a month</span>
+            <span className="inline-flex items-center gap-1"><ArrowRight size={11} strokeWidth={2.6} /> moved home: miles straight line</span>
+            <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-6 rounded-full border border-dashed border-muted-foreground" style={{ backgroundImage: "repeating-linear-gradient(45deg, color-mix(in oklab, hsl(var(--muted-foreground)) 30%, transparent) 0 3px, transparent 3px 6px)" }} /> unknown gap</span>
+            {todayX !== null && <span className="inline-flex items-center gap-1"><span className="inline-block h-3 border-l-2 border-primary" /> today</span>}
           </div>
           <div className="mt-2 flex max-w-[1400px] flex-wrap gap-x-4 gap-y-1 text-[10px]">
             {[...WELLBEING_OPTIONS, { value: "", label: "Unassessed", symbol: "○", tone: "unassessed" }].map((o) =>
