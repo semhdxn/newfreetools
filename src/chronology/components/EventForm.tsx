@@ -3,6 +3,7 @@ import { CATEGORIES, catById, newId, normalise, todayISO, wantsLocation, type Ti
 import { MonthYearInput as DateInput } from "@/chronology/components/MonthYearInput";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
 import { UK_LOCATIONS } from "@/chronology/lib/locations";
+import { AdditionalInfo } from "@/chronology/components/AdditionalInfo";
 import { WellbeingInput } from "@/chronology/components/WellbeingInput";
 
 interface Props {
@@ -27,7 +28,8 @@ export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose
   const [isPeriod, setIsPeriod] = useState(initial ? !!(initial.end || initial.ongoing || initial.category === "living") : true);
   const set = <K extends keyof TimelineEvent>(k: K, v: TimelineEvent[K]) => setE((p) => ({ ...p, [k]: v }));
 
-  const error = !e.start ? "Start date is required" : isPeriod && e.end && e.end < e.start ? "End date is before start date" : !e.type.trim() ? "Type is required" : "";
+  const needsLabel = e.category === "significant" && e.type.trim().toLowerCase() === "other";
+  const error = !e.start ? "Start date is required" : isPeriod && e.end && e.end < e.start ? "End date is before start date" : !e.type.trim() ? "Type is required" : needsLabel && !e.label.trim() ? 'Please describe the event in the label ("Other" needs a description)' : "";
 
   const build = () => ({
     ...e,
@@ -71,8 +73,8 @@ export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose
           {custom && <input className="field mt-2" autoFocus value={e.type} placeholder="Custom type" onChange={(ev) => set("type", ev.target.value)} />}
         </div>
         <div>
-          <span className="label">Label</span>
-          <input className="field" value={e.label} onChange={(ev) => set("label", ev.target.value)} placeholder="Short description (avoid full names)" />
+          <span className="label">Label{needsLabel && " (required)"}</span>
+          <input className="field" aria-required={needsLabel} value={e.label} onChange={(ev) => set("label", ev.target.value)} placeholder="Short description (avoid full names)" />
         </div>
         {wantsLocation(e.type) && (
           <div>
@@ -92,15 +94,17 @@ export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose
         )}
         <div className="flex flex-wrap gap-4 text-sm">
           {isPeriod && <label className="inline-flex items-center gap-2"><input type="checkbox" checked={e.ongoing} onChange={(ev) => set("ongoing", ev.target.checked)} /> Ongoing (to {todayISO().split("-").reverse().join("/")})</label>}
-          <label className="inline-flex items-center gap-2"><input type="checkbox" checked={e.approximate} onChange={(ev) => set("approximate", ev.target.checked)} /> Date approximate</label>
         </div>
         <ChipSelect label="Significance" options={SIGNIFICANCE_OPTIONS} value={e.significance} onChange={(v) => set("significance", v)} />
-        <div>
-          <span className="label">Note</span>
-          <textarea className="field min-h-20" value={e.note} onChange={(ev) => set("note", ev.target.value)} />
-        </div>
         <datalist id="uk-towns-e">{UK_LOCATIONS.map((t) => <option key={t} value={t} />)}</datalist>
-        <WellbeingInput impact={e.wellbeingImpact} note={e.wellbeingNote} onChange={(impact, note) => setE((p) => ({ ...p, wellbeingImpact: impact, wellbeingNote: note }))} />
+        <AdditionalInfo hasValue={!!initial && (!!initial.note || initial.approximate || !!initial.wellbeingImpact || !!initial.wellbeingNote)}>
+          <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={e.approximate} onChange={(ev) => set("approximate", ev.target.checked)} /> Date approximate</label>
+          <div>
+            <span className="label">Note</span>
+            <textarea className="field min-h-20" value={e.note} onChange={(ev) => set("note", ev.target.value)} />
+          </div>
+          <WellbeingInput impact={e.wellbeingImpact} note={e.wellbeingNote} onChange={(impact, note) => setE((p) => ({ ...p, wellbeingImpact: impact, wellbeingNote: note }))} />
+        </AdditionalInfo>
         {error && <p className="text-xs text-destructive">{error}</p>}
         <div className="flex justify-between gap-2 pt-2">
           {onDelete ? <button type="button" className="btn btn-danger" onClick={onDelete}>Delete</button> : <span />}

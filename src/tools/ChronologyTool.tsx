@@ -19,6 +19,16 @@ import {
   type ImportResult, type Person, type TimelineEvent,
 } from "@/chronology/lib/timeline";
 
+/**
+ * Pixel ratio for rendering an element to an image. Browsers refuse canvases past a size limit
+ * (Safari and mobile browsers are the strictest, roughly 16 million pixels in total), and a timeline
+ * spanning decades is very wide, so use up to 2x for sharpness but scale down when it would not fit.
+ */
+const safeRatio = (node: HTMLElement) => {
+  const w = Math.max(1, node.scrollWidth), h = Math.max(1, node.scrollHeight);
+  return Math.max(0.25, Math.min(2, 16000 / Math.max(w, h), Math.sqrt(14_000_000 / (w * h))));
+};
+
 type HtmlOpts = { notes: boolean; ids: boolean; towns: boolean };
 
 export default function ChronologyTool() {
@@ -147,11 +157,11 @@ export default function ChronologyTool() {
   const exportCSV = () => { downloadBlob(toCSV(person, sorted), `${fileBase()}.csv`); setDirty(false); setToast("CSV downloaded. Store it securely: it contains sensitive information."); };
   const openFile = () => fileRef.current?.click();
 
-  const renderPng = async () => {
+  const renderPng = async (ratio?: number) => {
     const { toPng } = await import("html-to-image");
     const node = sheetRef.current!;
     const bg = getComputedStyle(node).backgroundColor;
-    return toPng(node, { pixelRatio: 2, backgroundColor: bg, width: node.scrollWidth, height: node.scrollHeight });
+    return toPng(node, { pixelRatio: ratio ?? safeRatio(node), backgroundColor: bg, width: node.scrollWidth, height: node.scrollHeight });
   };
 
   const exportPNG = async () => {
@@ -168,9 +178,10 @@ export default function ChronologyTool() {
       const sheet = sheetRef.current;
       const body = sheet?.querySelector<HTMLElement>("[data-tl-body]");
       if (!sheet || !body) throw new Error("Report not ready");
+      const R = safeRatio(sheet);
       const img = new Image();
-      await new Promise<void>(async (resolve, reject) => { img.onload = () => resolve(); img.onerror = reject; try { img.src = await renderPng(); } catch (err) { reject(err); } });
-      const sr = sheet.getBoundingClientRect(), br = body.getBoundingClientRect(), R = 2;
+      await new Promise<void>(async (resolve, reject) => { img.onload = () => resolve(); img.onerror = reject; try { img.src = await renderPng(R); } catch (err) { reject(err); } });
+      const sr = sheet.getBoundingClientRect(), br = body.getBoundingClientRect();
       const bg = getComputedStyle(sheet).backgroundColor;
       const crop = (el: HTMLElement) => {
         const r = el.getBoundingClientRect();
@@ -227,7 +238,7 @@ export default function ChronologyTool() {
       }
       footer();
       pdf.save(`${fileBase()}_overview.pdf`);
-    } catch { setToast("Could not create PDF. Try focusing on a shorter period for a very large chronology."); }
+    } catch (err) { console.error("PDF export failed:", err); setToast(`Could not create PDF (${err instanceof Error ? err.message : "unknown error"}). Try focusing on a shorter period for a very large chronology.`); }
     finally { setSimple(false); setBusy(false); }
   };
 
@@ -241,7 +252,8 @@ export default function ChronologyTool() {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await new Promise((r) => setTimeout(r, 150));
       const { toJpeg } = await import("html-to-image");
-      const snap = (n: HTMLElement) => toJpeg(n, { quality: 0.85, pixelRatio: 2, backgroundColor: getComputedStyle(n).backgroundColor, width: n.scrollWidth, height: n.scrollHeight });
+      const snap = (n: HTMLElement) => toJpeg(n, { quality: 0.85, pixelRatio: safeRatio(n), backgroundColor: getComputedStyle(n).backgroundColor, width: n.scrollWidth, height: n.scrollHeight });
+      const tlRatio = safeRatio(sheetRef.current!);
       const tl = await snap(sheetRef.current!);
       const sm = summaryRef.current ? await snap(summaryRef.current) : "";
       const sheetEl = sheetRef.current!, sr = sheetEl.getBoundingClientRect();
@@ -263,11 +275,11 @@ export default function ChronologyTool() {
 <style>body{font-family:system-ui,sans-serif;margin:0;background:#faf8f6;color:#222}header,main{padding:16px 24px}header{background:#fff;border-bottom:1px solid #e5e0dc}h1{margin:0 0 4px;font-size:20px}.meta{color:#666;font-size:13px}.conf{background:#fdecee;color:#8a1c2b;padding:8px 24px;font-size:13px}.card{background:#fff;border:1px solid #e5e0dc;border-radius:12px;padding:12px;margin-bottom:16px}.scroll{overflow:auto;max-height:80vh}.scroll img{display:block;transform-origin:0 0}.tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:10px;font-size:14px}input[type=search],select{padding:6px 8px;border:1px solid #ccc;border-radius:8px;font:inherit}button{padding:4px 10px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top}th{background:#f3efec;position:sticky;top:0}.sig-high{color:#b0122b;font-weight:600}.sig-low{color:#888}img.sum{max-width:100%}.tlw{position:relative;display:inline-block}.tip{position:absolute;cursor:help;border-radius:6px}.tip:hover,.tip:focus{outline:2px solid #b0122b;outline-offset:1px;z-index:5}.tip:hover::after,.tip:focus::after{content:attr(data-t);position:absolute;left:50%;top:100%;margin-top:6px;transform:translateX(-50%);background:#222;color:#fff;padding:6px 9px;border-radius:8px;font-size:12px;line-height:1.35;white-space:pre-line;width:max-content;max-width:280px;z-index:10;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.25)}@media print{.tools,.zoom{display:none}.scroll{max-height:none;overflow:visible}}</style></head><body>
 <header><h1>${esc(title)}</h1><div class="meta">${person.dob ? `DOB: ${esc(formatDate(person.dob, person.dobPrecision))} · ` : ""}Prepared by: ${esc(person.preparedBy || "-")} · Date prepared: ${esc(formatDate(todayISO(), "day"))}</div></header>
 <div class="conf">Confidential. Contains sensitive personal information. Handle in line with your organisation's data protection policy.</div>
-<main><section class="card"><div class="tools zoom"><strong>Timeline</strong><button data-z="-">−</button><button data-z="0">Fit</button><button data-z="+">+</button></div><p class="meta" style="margin:0 0 8px">Hover over or tap any icon or event to see what it means.</p><div class="scroll"><div class="tlw"><img id="tl" src="${tl}" alt="Timeline">${tips.map((t) => `<span class="tip" tabindex="0" title="${esc(t.t)}" data-t="${esc(t.t)}" style="left:${t.l.toFixed(3)}%;top:${t.tp.toFixed(3)}%;width:${t.w.toFixed(3)}%;height:${t.h.toFixed(3)}%"></span>`).join("")}</div></div></section>
+<main><section class="card"><div class="tools zoom"><strong>Timeline</strong><button data-z="-">−</button><button data-z="0">Fit</button><button data-z="+">+</button></div><p class="meta" style="margin:0 0 8px">Hover over or tap any icon or event to see what it means.</p><div class="scroll"><div class="tlw"><img id="tl" src="${tl}" data-r="${tlRatio.toFixed(3)}" alt="Timeline">${tips.map((t) => `<span class="tip" tabindex="0" title="${esc(t.t)}" data-t="${esc(t.t)}" style="left:${t.l.toFixed(3)}%;top:${t.tp.toFixed(3)}%;width:${t.w.toFixed(3)}%;height:${t.h.toFixed(3)}%"></span>`).join("")}</div></div></section>
 ${sm ? `<section class="card"><strong>Summary</strong><img class="sum" src="${sm}" alt="Summary"></section>` : ""}
 <section class="card"><div class="tools"><strong>Events (<span id="n">${visible.length}</span>)</strong><input type="search" id="q" placeholder="Search events and notes"><select id="sig"><option value="">All significance</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>${cats}</div>
 <div class="scroll"><table><thead><tr><th>Date</th><th>Area</th><th>Type</th><th>Event</th><th>Significance</th><th>Wellbeing impact</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table></div></section></main>
-<script>(function(){var img=document.getElementById('tl'),z=1;function fit(){var w=img.parentNode.clientWidth;z=Math.min(1,w/img.naturalWidth*2);ap()}function ap(){img.style.width=(img.naturalWidth/2*z)+'px'}img.onload=fit;if(img.complete)fit();document.querySelectorAll('[data-z]').forEach(function(b){b.onclick=function(){var d=b.dataset.z;if(d==='0')fit();else{z=Math.max(.2,Math.min(4,z*(d==='+'?1.25:.8)));ap()}}});
+<script>(function(){var img=document.getElementById('tl'),z=1,r=+img.getAttribute('data-r')||2;function fit(){var w=img.parentNode.clientWidth;z=Math.min(1,w/img.naturalWidth*r);ap()}function ap(){img.style.width=(img.naturalWidth/r*z)+'px'}img.onload=fit;if(img.complete)fit();document.querySelectorAll('[data-z]').forEach(function(b){b.onclick=function(){var d=b.dataset.z;if(d==='0')fit();else{z=Math.max(.2,Math.min(4,z*(d==='+'?1.25:.8)));ap()}}});
 var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].slice.call(document.querySelectorAll('.tools input[type=checkbox]'));function f(){var t=q.value.toLowerCase(),on=boxes.filter(function(b){return b.checked}).map(function(b){return b.value}),n=0;document.querySelectorAll('tbody tr').forEach(function(r){var ok=on.indexOf(r.dataset.cat)>-1&&(!s.value||r.dataset.sig===s.value)&&r.textContent.toLowerCase().indexOf(t)>-1;r.style.display=ok?'':'none';if(ok)n++});document.getElementById('n').textContent=n}q.oninput=f;s.onchange=f;boxes.forEach(function(b){b.onchange=f})})();</script></body></html>`;
       downloadBlob(html, `${fileBase()}.html`, "text/html;charset=utf-8");
     } catch { setToast("Could not create HTML file."); } finally { setRedact(null); setBusy(false); }

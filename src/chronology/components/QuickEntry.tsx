@@ -4,6 +4,7 @@ import { CATEGORIES, catById, newId, wantsLocation, type Significance, type Time
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
 import { UK_LOCATIONS } from "@/chronology/lib/locations";
+import { AdditionalInfo } from "@/chronology/components/AdditionalInfo";
 import { WellbeingInput } from "@/chronology/components/WellbeingInput";
 import type { WellbeingImpact } from "@/chronology/lib/wellbeing";
 
@@ -34,9 +35,11 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
   const periodCat = category === "living" || category === "education";
   const locField = wantsLocation(type);
   const isPeriod = periodCat && hasEnd;
+  const needsLabel = category === "significant" && type.trim().toLowerCase() === "other";
 
   const commit = () => {
     if (!date) { setError("Choose a month and year"); return; }
+    if (needsLabel && !label.trim()) { setError('Please describe the event in the label ("Other" needs a description)'); return; }
     const useEnd = isPeriod && end;
     if (useEnd && end < date) { setError("The 'to' date is before the 'from' date"); return; }
     setError("");
@@ -67,6 +70,7 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
           onChange={(id) => { const c = catById(id); setCategory(c.id); setType(c.types[0]); setHasEnd(c.id === "living" || c.id === "education"); setEnd(""); }}
         />
         <ChipSelect label="Type" options={types.map((t) => ({ value: t, label: t }))} value={type} onChange={setType} />
+        {category === "significant" && <p className="-mt-1 text-xs text-muted-foreground">Choose "Other" for any adverse childhood experience or circumstance not listed here, and describe it in the label.</p>}
         {periodCat && (
           <ChipSelect
             label="Is this a single event or a period?"
@@ -81,8 +85,8 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
         </div>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div>
-            <span className="label">Label</span>
-            <input className="field" value={label} placeholder="Short description (avoid full names)" autoComplete="off" onChange={(e) => setLabel(e.target.value)} />
+            <span className="label">Label{needsLabel && " (required)"}</span>
+            <input className="field" aria-required={needsLabel} value={label} placeholder="Short description (avoid full names)" autoComplete="off" onChange={(e) => setLabel(e.target.value)} />
           </div>
           <button type="submit" className="btn btn-primary h-10"><Plus size={16} /> Add</button>
         </div>
@@ -92,15 +96,15 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
             <input className="field" list="uk-towns-q" value={location} placeholder="e.g. Leeds" autoComplete="off" onChange={(e) => setLocation(e.target.value)} />
           </div>
         )}
-        <div className="flex flex-wrap items-end gap-4">
-          <ChipSelect label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
-          <label className="inline-flex h-9 items-center gap-2 text-sm"><input type="checkbox" checked={approximate} onChange={(e) => setApproximate(e.target.checked)} /> Date approximate</label>
-        </div>
-        <details className="rounded-lg border px-3 py-2" open={!!note}>
-          <summary className="cursor-pointer text-sm font-medium">Add a note</summary>
-          <textarea className="field mt-2 min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything else worth recording (avoid full names)" aria-label="Note" />
-        </details>
-        <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
+        <ChipSelect label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
+        <AdditionalInfo hasValue={!!note || approximate || !!wellbeingImpact || !!wellbeingNote}>
+          <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={approximate} onChange={(e) => setApproximate(e.target.checked)} /> Date approximate</label>
+          <div>
+            <span className="label">Note</span>
+            <textarea className="field min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything else worth recording (avoid full names)" />
+          </div>
+          <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
+        </AdditionalInfo>
       </form>
       <datalist id="uk-towns-q">{UK_LOCATIONS.map((t) => <option key={t} value={t} />)}</datalist>
       {error && <p className="text-xs text-destructive">{error}</p>}

@@ -4,6 +4,7 @@ import { CATEGORIES, displayLabel, formatDate, newId, wantsLocation, type Person
 import { UK_LOCATIONS } from "@/chronology/lib/locations";
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
+import { AdditionalInfo } from "@/chronology/components/AdditionalInfo";
 import { WellbeingInput } from "@/chronology/components/WellbeingInput";
 import { wellbeingOf, type WellbeingImpact } from "@/chronology/lib/wellbeing";
 import { iconFor } from "@/chronology/lib/icons";
@@ -14,7 +15,7 @@ const QUESTIONS: Record<string, string> = {
   health: "Any health or wellbeing events — diagnoses, assessments, admissions?",
   family: "What important family or relationship changes have happened?",
   services: "Which professionals or services have been involved?",
-  significant: "Any other significant events to record?",
+  significant: "Any other significant events to record? Use \"Other\" for any adverse childhood experience or circumstance not listed.",
 };
 
 interface Props {
@@ -82,6 +83,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
 
   const periodCat = cat?.id === "living" || cat?.id === "education";
   const locField = wantsLocation(type);
+  const needsLabel = cat?.id === "significant" && type.trim().toLowerCase() === "other";
   const last = step >= TOTAL - 1;
   const inCat = cat ? events.filter((e) => e.category === cat.id).sort((a, b) => a.start.localeCompare(b.start)) : [];
   const shown = lastAdded ? events.find((e) => e.id === lastAdded.id) ?? null : null;
@@ -125,6 +127,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const commit = () => {
     if (!cat) return;
     if (!date) { setError("Choose a month and year"); return; }
+    if (needsLabel && !label.trim()) { setError('Please describe the event in the label ("Other" needs a description)'); return; }
     const useEnd = periodCat && hasEnd && end;
     if (useEnd && end < date) { setError("The 'to' date is before the 'from' date"); return; }
     setError("");
@@ -334,6 +337,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                 )}
                 <p className="text-lg font-bold sm:col-span-2">Enter the {inCat.length ? "next" : "first"} {one}</p>
                 <ChipSelect className="sm:col-span-2" label="Type" options={types.map((t) => ({ value: t, label: t }))} value={type} onChange={setType} />
+                {cat.id === "significant" && <p className="-mt-1 text-xs text-muted-foreground sm:col-span-2">Choose "Other" for any adverse childhood experience or circumstance not listed here, and describe it in the label.</p>}
                 {periodCat && (
                   <ChipSelect
                     className="sm:col-span-2"
@@ -346,8 +350,8 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                 <MonthYearInput label={periodCat && hasEnd ? "From" : "Date"} value={date} onChange={setDate} />
                 {periodCat && hasEnd && <MonthYearInput label="To" value={end} onChange={setEnd} min={date} startAt={date} clearable />}
                 <div className="sm:col-span-2">
-                  <span className="label">Label</span>
-                  <input className="field" value={label} placeholder="Short description (avoid full names)" autoComplete="off" onChange={(e) => setLabel(e.target.value)} />
+                  <span className="label">Label{needsLabel && " (required)"}</span>
+                  <input className="field" aria-required={needsLabel} value={label} placeholder="Short description (avoid full names)" autoComplete="off" onChange={(e) => setLabel(e.target.value)} />
                 </div>
                 {locField && (
                   <div className="sm:col-span-2">
@@ -357,18 +361,15 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                 )}
                 <ChipSelect className="sm:col-span-2" label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
                 <div className="sm:col-span-2">
-                  <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
-                </div>
-                <details className="sm:col-span-2 rounded-lg border px-3 py-2" open={!!note || approximate}>
-                  <summary className="cursor-pointer text-sm font-medium">More options: approximate date, note</summary>
-                  <div className="mt-3 space-y-3">
+                  <AdditionalInfo hasValue={!!note || approximate || !!wellbeingImpact || !!wellbeingNote}>
                     <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={approximate} onChange={(e) => setApproximate(e.target.checked)} /> Date approximate</label>
                     <div>
                       <span className="label">Note</span>
                       <textarea className="field min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything else worth recording (avoid full names)" />
                     </div>
-                  </div>
-                </details>
+                    <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
+                  </AdditionalInfo>
+                </div>
                 {error && <p className="text-xs text-destructive sm:col-span-2">{error}</p>}
                 <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                   <button type="submit" className="btn btn-primary h-10"><Check size={16} /> {lastAdded ? "Save and add another" : "Save"}</button>
