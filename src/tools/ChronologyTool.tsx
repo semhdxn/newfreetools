@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import "@/chronology/chron.css";
 import { TestingNotice } from "@/chronology/components/TestingNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarRange, ChevronDown, ChevronUp, Download, FileText, Image as ImageIcon, Globe, Lock, Pencil, Plus, Printer, RotateCcw, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, CalendarRange, ChevronDown, ChevronUp, Download, FileText, Image as ImageIcon, Globe, ListChecks, Lock, Pencil, Plus, Printer, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { AGE_BANDS, TimelineSheet, type TimelineView } from "@/chronology/components/TimelineSheet";
 import { TimelineSummary } from "@/chronology/components/TimelineSummary";
 import { EventForm } from "@/chronology/components/EventForm";
@@ -45,6 +45,8 @@ export default function ChronologyTool() {
   const [showPerson, setShowPerson] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [showEvents, setShowEvents] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [undoEvs, setUndoEvs] = useState<TimelineEvent[]>([]);
   const [step, setStep] = useState(0);
   const [sticky, setSticky] = useState<{ category: string; type: string; significance: TimelineEvent["significance"] }>({ category: "", type: "", significance: "medium" });
   const [formSeq, setFormSeq] = useState(0);
@@ -84,11 +86,23 @@ export default function ChronologyTool() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(""), 5000);
+    const t = setTimeout(() => setToast(""), undoEvs.length ? 8000 : 5000);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [toast, undoEvs]);
+  useEffect(() => { if (!toast) setUndoEvs([]); }, [toast]);
+  useEffect(() => {
+    if (!showAdd) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") setShowAdd(false); };
+    document.addEventListener("keydown", h);
+    return () => document.removeEventListener("keydown", h);
+  }, [showAdd]);
 
   const sorted = useMemo(() => [...events].sort((a, b) => a.start.localeCompare(b.start)), [events]);
+  // One definition of "what is on screen", used by the PDF and HTML downloads so they match the timeline.
+  const isShown = (e: TimelineEvent) =>
+    !hidden.has(e.category) && !(hideLow && e.significance === "low") &&
+    (!focusRange || (Number(e.start.slice(0, 4)) < focusRange[1] && Number((e.end || e.start).slice(0, 4)) + 1 > focusRange[0]));
+  const activeFilters = hidden.size + (focus !== "all" ? 1 : 0) + (hideLow ? 1 : 0);
   const updatePerson = (p: Partial<Person>) => { setPerson((o) => ({ ...o, ...p })); setDirty(true); };
   const fileBase = () => `timeline_${safeRef(person.label)}_${todayISO()}`;
 
@@ -130,7 +144,8 @@ export default function ChronologyTool() {
     if (mode === "intro") setMode("timeline");
   };
 
-  const exportCSV = () => { downloadBlob(toCSV(person, sorted), `${fileBase()}.csv`); setDirty(false); };
+  const exportCSV = () => { downloadBlob(toCSV(person, sorted), `${fileBase()}.csv`); setDirty(false); setToast("CSV downloaded. Store it securely: it contains sensitive information."); };
+  const openFile = () => fileRef.current?.click();
 
   const renderPng = async () => {
     const { toPng } = await import("html-to-image");
@@ -176,7 +191,7 @@ export default function ChronologyTool() {
       // Maximise the whole timeline onto this one page rather than splitting it across several.
       const scale = Math.min(availW / bw, availH / bh);
       if (scale <= 0) throw new Error("Report too large");
-      const visible = sorted.filter((e) => !hidden.has(e.category) && !(hideLow && e.significance === "low")).filter((e) => !focusRange || (Number(e.start.slice(0, 4)) < focusRange[1] && Number((e.end || e.start).slice(0, 4)) + 1 > focusRange[0]));
+      const visible = sorted.filter(isShown);
       const n = reportCounts(visible);
       pdf.setFontSize(12);
       pdf.text(`Chronology overview: ${person.label || "-"}`, m, m + 4.5);
@@ -237,7 +252,7 @@ export default function ChronologyTool() {
       }).filter((t) => t.t && t.w > 0).sort((a, b) => b.w * b.h - a.w * a.h);
       setRedact(null);
       const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-      const visible = realSorted.filter((e) => !hidden.has(e.category)).map(clean);
+      const visible = realSorted.filter(isShown).map(clean);
       const rows = visible.map((e) => {
         const when = formatDate(e.start, e.startPrecision) + (e.end ? ` – ${formatDate(e.end, e.endPrecision)}` : e.ongoing ? " – ongoing" : "");
         return `<tr data-cat="${esc(e.category)}" data-sig="${e.significance}"><td>${e.approximate ? "c. " : ""}${esc(when)}</td><td>${esc(catById(e.category)?.name ?? e.category)}</td><td>${esc(e.type)}</td><td>${esc(displayLabel(e))}</td><td class="sig-${e.significance}">${e.significance}</td><td>${esc(wellbeingOf(e).label)}<br><small>Practitioner judgement</small>${e.wellbeingNote ? `<br>${esc(e.wellbeingNote).replace(/\n/g, "<br>")}` : ""}</td><td>${esc(e.note).replace(/\n/g, "<br>")}</td></tr>`;
@@ -291,18 +306,25 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
   const toggleCat = (id: string) => setHidden((h) => { const n = new Set(h); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const deleteEvent = (ev: TimelineEvent) => {
-    if (!confirm(`Delete "${ev.label}"?`)) return;
     setEvents((o) => o.filter((x) => x.id !== ev.id)); setDirty(true);
+    setUndoEvs((u) => [...u, ev]); setToast(`Deleted "${displayLabel(ev)}".`);
+  };
+  const undoDelete = () => {
+    const ev = undoEvs[undoEvs.length - 1];
+    if (!ev) return;
+    setEvents((o) => [...o, ev]); setDirty(true);
+    setUndoEvs((u) => u.slice(0, -1)); setToast(`Restored "${displayLabel(ev)}".`);
   };
   const dateLabel = (e: TimelineEvent) => `${e.approximate ? "c. " : ""}${formatDate(e.start, e.startPrecision)}${e.ongoing ? " – ongoing" : e.end ? ` – ${formatDate(e.end, e.endPrecision)}` : ""}`;
 
   return (
     <div
-      className={`chron ${mode === "timeline" ? `min-h-screen ${!showAdd ? "pb-20" : ""}` : ""}`}
+      className={`chron ${mode === "timeline" ? "min-h-screen pb-20" : ""}`}
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }}
       onDrop={(e) => { e.preventDefault(); setDragging(false); readFile(e.dataTransfer.files[0]); }}
     >
+      <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Open a saved chronology CSV" onChange={(e) => readFile(e.target.files?.[0])} />
       {mode === "timeline" && (<>
       <header className="no-print border-b bg-card">
         <div className="mx-auto max-w-7xl space-y-3 px-4 py-4">
@@ -313,8 +335,15 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
               <h1 className="text-xl font-extrabold sm:text-2xl">Chronology Builder</h1>
               <p className="text-xs text-muted-foreground">Build a clear timeline of a young person's history.</p>
             </div>
-            <button type="button" className="btn ml-auto shrink-0" onClick={() => setMode("intro")}>Introduction</button>
-            <button type="button" className="btn shrink-0" onClick={startOver}><RotateCcw size={15} />Start again</button>
+            <span className="ml-auto shrink-0">
+              <Menu label="Menu" align="right">
+                {(close) => (<>
+                  <MenuItem icon={<BookOpen size={15} />} hint="What this tool does and how it works" onClick={() => { close(); setMode("intro"); }}>Introduction</MenuItem>
+                  <MenuItem icon={<ListChecks size={15} />} hint="Go back to the guided questions" onClick={() => { close(); setMode("guided"); }}>Back to step by step</MenuItem>
+                  <MenuItem icon={<RotateCcw size={15} />} hint="Clears all details and events, then begins again" onClick={() => { close(); startOver(); }}>Start again</MenuItem>
+                </>)}
+              </Menu>
+            </span>
           </div>
           <p role="note" className="flex items-start gap-2 rounded-xl bg-notice px-3 py-2 text-xs text-notice-foreground sm:text-sm">
             <Lock size={15} className="mt-0.5 shrink-0" />
@@ -325,15 +354,6 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
       </header>
 
       <main className="no-print mx-auto max-w-7xl space-y-3 px-4 py-3">
-        {showAdd ? (
-          <section id="add-event-panel" className="panel fade-in space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold">Add an event</h2>
-              <button type="button" className="btn h-8 px-2.5" onClick={() => setShowAdd(false)}><X size={14} /> Close</button>
-            </div>
-            <QuickEntry hideHeading onAdd={(ev) => { addQuick(ev); setShowAdd(false); }} onMore={() => { setShowAdd(false); setEditing("new"); }} />
-          </section>
-        ) : (
           <>
         {personOpen ? (
           <section className="panel fade-in space-y-3">
@@ -366,13 +386,12 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
           <Menu label="Save / Load" icon={<FileText size={15} />} className="btn-strong" badge={dirty && hasData ? <span className="h-2 w-2 rounded-full bg-warning" title="Unsaved changes" /> : null}>
             {(close) => (<>
               <MenuItem icon={<Download size={15} />} disabled={!hasData} hint={dirty && hasData ? "You have unsaved changes" : "Keep a copy on this device"} onClick={() => { close(); exportCSV(); }}>Export CSV</MenuItem>
-              <MenuItem icon={<Upload size={15} />} hint="Or drag a CSV onto the page" onClick={() => { close(); fileRef.current?.click(); }}>Import CSV</MenuItem>
+              <MenuItem icon={<Upload size={15} />} hint="Or drag a CSV onto the page" onClick={() => { close(); openFile(); }}>Import CSV</MenuItem>
               <MenuItem icon={<FileText size={15} />} onClick={() => { close(); downloadBlob(templateCSV(), "timeline_template.csv"); }}>Download blank template</MenuItem>
               <MenuItem icon={<Sparkles size={15} />} hint="Fictional data for demonstrations and testing" onClick={() => { close(); loadSample(); }}>Load a sample timeline</MenuItem>
               <MenuItem icon={<Trash2 size={15} />} disabled={!hasData} hint="Clear the young person's details and every event" onClick={() => { close(); clearAll(); }}>Clear all</MenuItem>
             </>)}
           </Menu>
-          <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => readFile(e.target.files?.[0])} />
           <Menu label="Download / Print" icon={<Printer size={15} />} className="btn-strong">
             {(close) => (<>
               <div className="px-2.5 pb-2 pt-1">
@@ -387,9 +406,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
               <MenuItem icon={<Printer size={15} />} onClick={() => { close(); print(); }}>Print</MenuItem>
             </>)}
           </Menu>
-          {dirty && hasData && <span className="hidden text-xs text-warning sm:inline">Unsaved changes. Export CSV to keep them.</span>}
-          <span className="flex-1" />
-          <button type="button" className="btn" onClick={() => setMode("guided")}>Back to step by step</button>
+          {dirty && hasData && <span className="text-xs text-warning">Unsaved changes. Export CSV to keep them.</span>}
         </section>
 
         {dragging && (
@@ -403,10 +420,21 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
           </div>
         )}
           </>
-        )}
       </main>
 
-      {!showAdd && hasData && (
+      {showAdd && (
+        <div className="no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-overlay p-4" onClick={() => setShowAdd(false)}>
+          <section id="add-event-panel" role="dialog" aria-modal="true" aria-label="Add an event" className="panel fade-in my-8 w-full max-w-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold">Add an event</h2>
+              <button type="button" className="btn h-8 px-2.5" onClick={() => setShowAdd(false)}><X size={14} /> Close</button>
+            </div>
+            <QuickEntry hideHeading onAdd={(ev) => { addQuick(ev); setShowAdd(false); }} onMore={() => { setShowAdd(false); setEditing("new"); }} />
+          </section>
+        </div>
+      )}
+
+      {hasData && (
       <div className="mx-auto max-w-7xl px-4 pb-4">
         <div className="panel space-y-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -418,8 +446,14 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
                 </button>
               ))}
             </span>
-            <span className="text-xs text-muted-foreground">Tap a category below to show or hide it (also applies to downloads).</span>
+            <button type="button" className="btn h-9" aria-expanded={showFilters} aria-controls="filters-panel" onClick={() => setShowFilters((v) => !v)}>
+              <SlidersHorizontal size={15} /> Filters
+              {activeFilters > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground" aria-label={`${activeFilters} active`}>{activeFilters}</span>}
+            </button>
+            {activeFilters > 0 && !showFilters && <span className="text-xs text-muted-foreground">Filters are applied to downloads too.</span>}
           </div>
+          {showFilters && (<div id="filters-panel" className="fade-in space-y-3">
+          <p className="text-xs text-muted-foreground">Tap a category to show or hide it. What you see here is what goes into downloads.</p>
           <div className="flex flex-wrap gap-2">
             {CATEGORIES.map((c) => {
               const on = !hidden.has(c.id);
@@ -460,8 +494,8 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
               className={`rounded-full border px-3 py-1 ${hideLow ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-secondary"}`}>
               Hide low importance
             </button>
-            <span className="text-xs text-muted-foreground">What you see here is what goes into downloads.</span>
           </div>
+          </div>)}
         </div>
         <div className="mt-3 overflow-x-auto rounded-xl border shadow-card">
           <TimelineSheet ref={sheetRef} person={redact?.person ?? person} events={redact ? events.map(redact.clean) : events} hidden={hidden} view={view} hideLow={hideLow} focus={focusRange} simple={simple} onSelect={(e) => setEditing(e)} />
@@ -485,7 +519,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
       </div>
       )}
 
-      {!showAdd && sorted.length > 0 && showEvents && (
+      {sorted.length > 0 && showEvents && (
         <section id="events-panel" className="no-print fade-in mx-auto max-w-7xl px-4 pb-10">
           <h2 className="text-lg font-bold">Events ({sorted.length})</h2>
           <p className="mb-2 text-sm text-muted-foreground">Use Edit or Delete to correct an entry. You can also tap any event on the timeline to edit it.</p>
@@ -535,11 +569,12 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
           hasData={hasData}
           onStart={() => setMode("guided")}
           onSkip={() => setMode("timeline")}
+          onOpen={openFile}
           onSample={() => { loadSample(); setMode("timeline"); }}
         />
       )}
       {mode === "guided" && (
-        <GuidedEntry key={entryKey} onStartOver={startOver} person={person} onPerson={updatePerson} events={events} onAdd={addQuick} onUpdate={saveEvent} step={step} onStep={setStep}
+        <GuidedEntry key={entryKey} onStartOver={startOver} onExport={exportCSV} dirty={dirty} person={person} onPerson={updatePerson} events={events} onAdd={addQuick} onUpdate={saveEvent} step={step} onStep={setStep}
           onEdit={(e) => setEditing(e)} onDelete={deleteEvent}
           onSample={() => { loadSample(); setMode("timeline"); }}
           onFinish={() => {
@@ -554,7 +589,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
           onClose={() => setEditing(null)}
           onSave={(ev) => { saveEvent(ev); setEditing(null); }}
           onSaveAndAnother={(ev) => { saveEvent(ev); setSticky({ category: ev.category, type: ev.type, significance: ev.significance }); setFormSeq((n) => n + 1); }}
-          onDelete={editing === "new" ? undefined : () => { setEvents((o) => o.filter((x) => x.id !== (editing as TimelineEvent).id)); setDirty(true); setEditing(null); }}
+          onDelete={editing === "new" ? undefined : () => { deleteEvent(editing as TimelineEvent); setEditing(null); }}
         />
       )}
       {htmlOpts && (
@@ -592,12 +627,18 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
           <span>© {new Date().getFullYear()} SEMH.co.uk</span>
         </div>
       </footer>
-      {toast && <div role="status" className={`no-print fixed ${mode === "guided" ? "top-20" : "bottom-20"} left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-4 py-2 text-sm text-background`}>{toast}</div>}
+      {busy && <div role="status" className="no-print fixed left-1/2 top-4 z-[60] -translate-x-1/2 rounded-md bg-foreground px-4 py-2 text-sm text-background">Preparing your download. This can take a few seconds.</div>}
+      {toast && (
+        <div role="status" className={`no-print fixed ${mode === "guided" ? "top-20" : "bottom-20"} left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-4 py-2 text-sm text-background`}>
+          {toast}
+          {undoEvs.length > 0 && <button type="button" className="ml-3 font-semibold underline" onClick={undoDelete}>Undo</button>}
+        </div>
+      )}
 
-      {!showAdd && mode === "timeline" && (
+      {mode === "timeline" && (
         <div className="no-print fixed inset-x-0 bottom-0 z-40 border-t bg-card shadow-card">
           <div className="mx-auto flex max-w-7xl justify-center px-4 py-2.5">
-            <button type="button" className="btn btn-primary h-11 w-full max-w-sm justify-center text-base font-semibold" aria-controls="add-event-panel" onClick={() => { setShowAdd(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+            <button type="button" className="btn btn-primary h-11 w-full max-w-sm justify-center text-base font-semibold" aria-controls="add-event-panel" onClick={() => setShowAdd(true)}>
               <Plus size={18} /> Add an event
             </button>
           </div>

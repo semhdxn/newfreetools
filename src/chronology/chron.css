@@ -59,8 +59,9 @@
 
 @keyframes chron-fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes chron-fade-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-8px); } }
-.chron .fade-in { animation: chron-fade-in .3s ease-out both; }
-.chron .fade-out { animation: chron-fade-out .3s ease-in both; }
+.chron .fade-in { animation: chron-fade-in .18s ease-out both; }
+.chron .fade-out { animation: chron-fade-out .15s ease-in both; }
+@media (prefers-reduced-motion: reduce) { .chron .fade-in, .chron .fade-out { animation: none; } }
 
 .chron .wb-focus { outline: 3px solid hsl(var(--primary)); outline-offset: 2px; border-radius: 6px; z-index: 30; animation: chron-wb-pulse .9s ease-in-out 3; }
 @keyframes chron-wb-pulse { 50% { outline-color: transparent; } }

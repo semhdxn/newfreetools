@@ -27,6 +27,7 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
   const [hasEnd, setHasEnd] = useState(true);
   const [end, setEnd] = useState("");
   const [location, setLocation] = useState("");
+  const [note, setNote] = useState("");
   const [wellbeingImpact, setWellbeingImpact] = useState<WellbeingImpact>();
   const [wellbeingNote, setWellbeingNote] = useState("");
   const types = catById(category).types as readonly string[];
@@ -42,10 +43,10 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
     onAdd({
       id: newId(), category, type, label: label.trim() || type, location: locField ? location.trim() : "",
       start: date, startPrecision: "month", end: useEnd ? end : "", endPrecision: "month",
-      ongoing: false, approximate, significance, note: "",
+      ongoing: false, approximate, significance, note: note.trim(),
       wellbeingImpact, wellbeingNote: wellbeingNote.trim(),
     });
-    setLabel(""); setEnd(""); setLocation("");
+    setLabel(""); setEnd(""); setLocation(""); setNote(""); setApproximate(false);
     setWellbeingImpact(undefined); setWellbeingNote("");
   };
 
@@ -95,6 +96,10 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
           <ChipSelect label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
           <label className="inline-flex h-9 items-center gap-2 text-sm"><input type="checkbox" checked={approximate} onChange={(e) => setApproximate(e.target.checked)} /> Date approximate</label>
         </div>
+        <details className="rounded-lg border px-3 py-2" open={!!note}>
+          <summary className="cursor-pointer text-sm font-medium">Add a note</summary>
+          <textarea className="field mt-2 min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything else worth recording (avoid full names)" aria-label="Note" />
+        </details>
         <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
       </form>
       <datalist id="uk-towns-q">{UK_LOCATIONS.map((t) => <option key={t} value={t} />)}</datalist>

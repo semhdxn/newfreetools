@@ -1,6 +1,6 @@
 import { TestingNotice } from "@/chronology/components/TestingNotice";
 import { useState } from "react";
-import { ArrowRight, Check, ChevronDown, Download, FileText, Globe, Lock, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Download, FolderOpen, FileText, Globe, Lock, Sparkles } from "lucide-react";
 
 interface Props {
   /** True when a chronology is already on screen (entered or imported). */
@@ -8,6 +8,8 @@ interface Props {
   onStart: () => void;
   onSample: () => void;
   onSkip: () => void;
+  /** Opens the file picker to load a previously saved CSV. */
+  onOpen: () => void;
 }
 
 const OUTPUTS = [
@@ -32,7 +34,7 @@ const CHECKS = [
 ];
 
 /** Landing screen shown when the app opens: what it does, how it works, and the privacy promise. */
-export function Introduction({ hasData, onStart, onSample, onSkip }: Props) {
+export function Introduction({ hasData, onStart, onSample, onSkip, onOpen }: Props) {
   const [fading, setFading] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
@@ -40,7 +42,7 @@ export function Introduction({ hasData, onStart, onSample, onSkip }: Props) {
   const fadeTo = (run: () => void) => {
     if (fading) return;
     setFading(true);
-    window.setTimeout(() => { run(); setFading(false); }, 300);
+    window.setTimeout(() => { run(); setFading(false); }, 150);
   };
 
   return (
@@ -70,6 +72,9 @@ export function Introduction({ hasData, onStart, onSample, onSkip }: Props) {
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button type="button" className="btn btn-primary" onClick={() => fadeTo(onStart)}>
                 Start step by step <ArrowRight size={15} />
+              </button>
+              <button type="button" className="btn" onClick={onOpen}>
+                <FolderOpen size={15} /> Open a saved chronology (CSV)
               </button>
               <button type="button" className="btn" onClick={() => fadeTo(onSample)}>
                 <Sparkles size={15} /> Try a sample
@@ -135,7 +140,7 @@ export function Introduction({ hasData, onStart, onSample, onSkip }: Props) {
           </div>
 
           <p className="text-center text-xs text-muted-foreground">
-            Already have a chronology saved as a CSV? Drag the file anywhere onto this page to open it.
+            Already have a chronology saved as a CSV? Use "Open a saved chronology" above, or drag the file anywhere onto this page.
           </p>
         </div>
       </div>

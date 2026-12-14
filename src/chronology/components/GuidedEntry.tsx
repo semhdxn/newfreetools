@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Download, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { CATEGORIES, displayLabel, formatDate, newId, wantsLocation, type Person, type Significance, type TimelineEvent } from "@/chronology/lib/timeline";
 import { UK_LOCATIONS } from "@/chronology/lib/locations";
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
@@ -28,6 +28,9 @@ interface Props {
   onFinish: () => void;
   onSample: () => void;
   onStartOver: () => void;
+  /** Downloads the current chronology as a CSV. */
+  onExport: () => void;
+  dirty: boolean;
   onEdit: (e: TimelineEvent) => void;
   onDelete: (e: TimelineEvent) => void;
 }
@@ -47,7 +50,7 @@ const NOUN: Record<string, [string, string]> = {
 type Phase = "ask" | "entry" | "another";
 
 /** Full-screen step-by-step entry: person details, then one category at a time as a series of questions. */
-export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, onStep, onFinish, onSample, onStartOver, onEdit, onDelete }: Props) {
+export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, onStep, onFinish, onSample, onStartOver, onExport, dirty, onEdit, onDelete }: Props) {
   const isReview = step === REVIEW;
   const cat = step > 0 && !isReview ? CATEGORIES[step - 1]! : null;
   const types = (cat?.types ?? []) as readonly string[];
@@ -59,6 +62,9 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const [significance, setSignificance] = useState<Significance>("medium");
   const [error, setError] = useState("");
   const [hasEnd, setHasEnd] = useState(true);
+  const [approximate, setApproximate] = useState(false);
+  const [note, setNote] = useState("");
+  const [closedNote, setClosedNote] = useState("");
   const [end, setEnd] = useState("");
   const [location, setLocation] = useState("");
   const [wellbeingImpact, setWellbeingImpact] = useState<WellbeingImpact>();
@@ -71,7 +77,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const fadeTo = (run: () => void) => {
     if (fading) return;
     setFading(true);
-    window.setTimeout(() => { run(); setFading(false); }, 300);
+    window.setTimeout(() => { run(); setFading(false); }, 150);
   };
 
   const periodCat = cat?.id === "living" || cat?.id === "education";
@@ -85,7 +91,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const applyStep = (n: number) => {
     const c = n > 0 && n < REVIEW ? CATEGORIES[n - 1] : undefined;
     onStep(n); setType(c?.types[0] ?? ""); setLabel(""); setError(""); setEnd(""); setLocation("");
-    setWellbeingImpact(undefined); setWellbeingNote("");
+    setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setNote(""); setClosedNote("");
     setHasEnd(!!c && (c.id === "living" || c.id === "education"));
     setPhase("ask"); setLastAdded(null); setDate("");
     window.scrollTo?.(0, 0);
@@ -100,7 +106,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     if (prev) setDate(prev.end || prev.start);
     else if (cat?.id === "living" && person.dob) setDate(person.dob);
     setLabel(""); setEnd(""); setError(""); setLocation("");
-    setWellbeingImpact(undefined); setWellbeingNote("");
+    setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setNote("");
     setHasEnd(periodCat);
     setPhase("entry");
   });
@@ -122,19 +128,26 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     const useEnd = periodCat && hasEnd && end;
     if (useEnd && end < date) { setError("The 'to' date is before the 'from' date"); return; }
     setError("");
+    let closed = "";
     if (periodCat) {
       const open = inCat.filter((e) => !e.end && !e.ongoing && e.start < date).pop();
-      if (open) onUpdate({ ...open, end: date, endPrecision: "month" });
+      if (open) { onUpdate({ ...open, end: date, endPrecision: "month" }); closed = `Ended "${displayLabel(open)}" in ${formatDate(date, "month")}.`; }
     }
     const ev: TimelineEvent = {
       id: newId(), category: cat.id, type, label: label.trim() || type, location: locField ? location.trim() : "",
       start: date, startPrecision: "month", end: useEnd ? end : "", endPrecision: "month",
-      ongoing: false, approximate: false, significance, note: "",
+      ongoing: false, approximate, significance, note: note.trim(),
       wellbeingImpact, wellbeingNote: wellbeingNote.trim(),
     };
     onAdd(ev);
     setLastAdded(ev);
-    fadeTo(() => setPhase("another"));
+    setClosedNote(closed);
+    // Straight back to a fresh form that follows on from this one, so several entries can be made in a row.
+    fadeTo(() => {
+      setDate(ev.end || ev.start); setLabel(""); setEnd(""); setLocation(""); setError("");
+      setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setNote("");
+      setPhase("entry");
+    });
   };
 
 
@@ -147,9 +160,10 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
         <div className="mx-auto flex max-w-3xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <p role="note" className="flex min-w-0 items-start gap-2 text-xs text-muted-foreground">
             <Lock size={14} className="mt-0.5 shrink-0" />
-            <span>Nothing you enter leaves this device or is saved. Closing this tab clears everything. Use Export CSV to keep a copy.</span>
+            <span>Nothing you enter leaves this device or is saved. Closing this tab clears everything. Use "Save a copy (CSV)" to keep a copy.</span>
           </p>
           <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm sm:shrink-0">
+            <button type="button" className="inline-flex items-center gap-1 font-medium text-primary underline disabled:no-underline disabled:opacity-50" disabled={!events.length && !person.label && !person.dob && !person.preparedBy} onClick={onExport}><Download size={14} />Save a copy (CSV){dirty && events.length > 0 && <span className="h-2 w-2 rounded-full bg-warning" title="Unsaved changes" />}</button>
             <button type="button" className="font-medium text-primary underline" onClick={() => fadeTo(onSample)}>Try a sample</button>
             <button type="button" className="font-medium text-primary underline" onClick={() => fadeTo(onFinish)}>Skip to timeline</button>
             <button type="button" className="font-medium text-destructive underline" onClick={onStartOver}>Start again</button>
@@ -165,6 +179,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
               <div>
                 <h2 className="text-2xl font-extrabold">Review</h2>
                 <p className="text-sm text-muted-foreground">Check everything before viewing the timeline. Edit or delete anything that needs changing.</p>
+                <button type="button" className="btn mt-3" onClick={onExport} disabled={!events.length}><Download size={15} /> Save a copy (CSV){dirty && events.length > 0 ? " - unsaved changes" : ""}</button>
               </div>
               <div className="panel grid gap-4">
                 <p className="label">Young person</p>
@@ -311,6 +326,12 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
               )}
               {phase === "entry" && (
               <form className="panel grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); commit(); }}>
+                {shown && (
+                  <p role="status" className="rounded-lg bg-notice px-3 py-2 text-sm text-notice-foreground sm:col-span-2">
+                    <Check size={14} className="mr-1 inline" />Added <span className="font-semibold">{displayLabel(shown)}</span>, {formatDate(shown.start, "month")}{shown.end ? ` - ${formatDate(shown.end, "month")}` : ""}.
+                    {closedNote && <span className="block">{closedNote}</span>}
+                  </p>
+                )}
                 <p className="text-lg font-bold sm:col-span-2">Enter the {inCat.length ? "next" : "first"} {one}</p>
                 <ChipSelect className="sm:col-span-2" label="Type" options={types.map((t) => ({ value: t, label: t }))} value={type} onChange={setType} />
                 {periodCat && (
@@ -334,15 +355,27 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                     <input className="field" list="uk-towns-g" value={location} placeholder="e.g. Leeds" autoComplete="off" onChange={(e) => setLocation(e.target.value)} />
                   </div>
                 )}
-                <ChipSelect label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
-                <div className="flex items-end gap-2">
-                  <button type="button" className="btn h-10" onClick={() => fadeTo(() => setPhase(lastAdded ? "another" : "ask"))}>Cancel</button>
-                  <button type="submit" className="btn btn-primary h-10 flex-1"><Check size={16} /> Save</button>
-                </div>
+                <ChipSelect className="sm:col-span-2" label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
                 <div className="sm:col-span-2">
                   <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
                 </div>
+                <details className="sm:col-span-2 rounded-lg border px-3 py-2" open={!!note || approximate}>
+                  <summary className="cursor-pointer text-sm font-medium">More options: approximate date, note</summary>
+                  <div className="mt-3 space-y-3">
+                    <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={approximate} onChange={(e) => setApproximate(e.target.checked)} /> Date approximate</label>
+                    <div>
+                      <span className="label">Note</span>
+                      <textarea className="field min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything else worth recording (avoid full names)" />
+                    </div>
+                  </div>
+                </details>
                 {error && <p className="text-xs text-destructive sm:col-span-2">{error}</p>}
+                <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+                  <button type="submit" className="btn btn-primary h-10"><Check size={16} /> {lastAdded ? "Save and add another" : "Save"}</button>
+                  {lastAdded
+                    ? <button type="button" className="btn h-10" onClick={() => go(step + 1)}>Done with this section</button>
+                    : <button type="button" className="btn h-10" onClick={() => fadeTo(() => setPhase("ask"))}>Cancel</button>}
+                </div>
               </form>
               )}
               <div className="panel">
@@ -374,7 +407,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
         <div className="mx-auto max-w-3xl space-y-3 px-4 py-3">
           <div>
             <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
-              <span>Step {step + 1} of {TOTAL}</span>
+              <span>Step {step + 1} of {TOTAL}: {isReview ? "Review" : cat ? cat.name : "About the young person"}</span>
               <span>{Math.round(((step + 1) / TOTAL) * 100)}%</span>
             </div>
             <div className="flex gap-1">
