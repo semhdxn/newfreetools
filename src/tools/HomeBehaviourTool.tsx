@@ -13,14 +13,10 @@ import { buildToolCsv, downloadToolCsv, type Row } from '@/lib/csv';
 import { useToolSession } from '@/lib/useToolSession';
 import { adsEnabledFor, ADSENSE_SLOTS } from '@/lib/adConfig';
 import { AdBanner } from '@/components/AdBanner';
-import { InterstitialGate } from '@/components/InterstitialGate';
 import { AffiliateDisclosureBanner, MultiAreaProductGrid } from '@/components/AffiliateProducts';
 import { PremiumLockButton } from '@/components/PremiumLockButton';
 import { ResultsUpgradeCard } from '@/components/ResultsUpgradeCard';
 import { ResultsFeedbackCard } from '@/components/ResultsFeedbackCard';
-
-/** A break appears after every Nth question — mirrors BehaviourTool's per-statement cadence. */
-const INTERSTITIAL_EVERY_N_QUESTIONS = 5;
 
 /** Same wording as BehaviourTool's disclaimer — Home Behaviour is the at-home counterpart of
  *  the same functional-analysis approach, so it carries the same liability disclaimer. */
@@ -37,7 +33,6 @@ interface HomeBehaviourState {
    *  asked one at a time in that mixed order, never grouped or blocked by category. */
   index: number;
   finished: boolean;
-  interstitialPending: boolean;
 }
 
 const labelFor = (value: number) => FREQUENCY_OPTIONS.find((o) => o.value === value)?.label ?? '';
@@ -50,7 +45,6 @@ export default function HomeBehaviourTool() {
     responses: {},
     index: 0,
     finished: false,
-    interstitialPending: false,
   });
 
   useEffect(() => {
@@ -69,8 +63,7 @@ export default function HomeBehaviourTool() {
       if (nextIndex >= homeBehaviourQuestions.length) {
         return { ...prev, responses, index: nextIndex, finished: true };
       }
-      const showInterstitial = adsEnabledFor('home-behaviour') && nextIndex % INTERSTITIAL_EVERY_N_QUESTIONS === 0;
-      return { ...prev, responses, index: nextIndex, interstitialPending: showInterstitial };
+      return { ...prev, responses, index: nextIndex };
     });
     window.scrollTo(0, 0);
   };
@@ -179,15 +172,6 @@ export default function HomeBehaviourTool() {
 
         <AdBanner toolId="home-behaviour" slot={ADSENSE_SLOTS.resultsBanner} />
       </ToolShell>
-    );
-  }
-
-  if (state.interstitialPending) {
-    return (
-      <InterstitialGate
-        toolId="home-behaviour"
-        onContinue={() => setState((prev) => ({ ...prev, interstitialPending: false }))}
-      />
     );
   }
 

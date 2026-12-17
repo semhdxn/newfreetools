@@ -6,7 +6,6 @@ import { useToolSession } from '@/lib/useToolSession';
 import { buildToolCsv, downloadToolCsv, type Row } from '@/lib/csv';
 import { adsEnabledFor, ADSENSE_SLOTS } from '@/lib/adConfig';
 import { AdBanner } from '@/components/AdBanner';
-import { InterstitialGate } from '@/components/InterstitialGate';
 import { PremiumLockButton } from '@/components/PremiumLockButton';
 import { premiumUrl } from '@/lib/links';
 import { ResultsUpgradeCard } from '@/components/ResultsUpgradeCard';
@@ -36,9 +35,6 @@ const EMPTY_SCORES: ScoreMap = { control: 0, attention: 0, escape: 0, sensory: 0
  *  aggregate score. */
 const OFTEN_OR_MORE = 3;
 
-/** A timed interstitial appears after every Nth statement is answered. */
-const INTERSTITIAL_EVERY_N_STATEMENTS = 5;
-
 type Phase = 'cohort' | 'details' | 'questions' | 'results';
 
 const DISCLAIMER_TEXT = `The functional analysis and selected strategies provided by this tool should not be considered professional, specialist or medical advice. The owners and creators of this website accept no liability for any losses or damages arising from the use of this tool. This tool has been created using publicly available resources to help identify likely functions of behaviour and suggest general strategies. By proceeding, you agree to these terms.`;
@@ -51,8 +47,6 @@ interface BehaviourState {
   index: number;
   responses: Record<string, number>;
   completedAt: string | null;
-  /** True while a timed interstitial ad is being shown, gating the next statement. */
-  interstitialPending: boolean;
 }
 
 function initialState(): BehaviourState {
@@ -64,7 +58,6 @@ function initialState(): BehaviourState {
     index: 0,
     responses: {},
     completedAt: null,
-    interstitialPending: false,
   };
 }
 
@@ -95,8 +88,7 @@ export default function BehaviourTool() {
       if (nextIndex >= statements.length) {
         return { ...prev, responses, index: nextIndex, completedAt: new Date().toISOString(), stage: 'results' };
       }
-      const showInterstitial = adsEnabledFor('behaviour') && nextIndex % INTERSTITIAL_EVERY_N_STATEMENTS === 0;
-      return { ...prev, responses, index: nextIndex, interstitialPending: showInterstitial };
+      return { ...prev, responses, index: nextIndex };
     });
   };
 
@@ -113,15 +105,6 @@ export default function BehaviourTool() {
     if (!state.cohort) return EMPTY_SCORES;
     return calculateScores(state.responses, state.cohort);
   };
-
-  if (state.interstitialPending) {
-    return (
-      <InterstitialGate
-        toolId="behaviour"
-        onContinue={() => setState((prev) => ({ ...prev, interstitialPending: false }))}
-      />
-    );
-  }
 
   if (state.stage === 'cohort') {
     return (
