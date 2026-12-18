@@ -60,8 +60,13 @@ export function AnalyticsLoader() {
       // denied until the visitor consents through Google's own consent message
       // (AdSense > Privacy & messaging), which updates Consent Mode itself.
       // Elsewhere no consent message is shown, so analytics is granted.
+      // wait_for_update: hold the first hits (the landing page_view) for up to
+      // 2s so Google's consent message can send its update first. Without it,
+      // that page_view always goes out as 'denied' even when the visitor has
+      // already accepted.
       window.gtag('consent', 'default', {
         analytics_storage: 'denied',
+        wait_for_update: 2000,
         region: [
           'GB', 'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT',
           'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'CH',
