@@ -250,7 +250,7 @@ export default function MwmTool() {
           </div>
         </Card>
 
-        <AdBanner toolId="mwm" slot={ADSENSE_SLOTS.homeBanner} />
+        <AdBanner toolId="mwm" slot={ADSENSE_SLOTS.inputBanner} />
       </ToolShell>
     );
   }
@@ -276,7 +276,7 @@ export default function MwmTool() {
             <Plus className="h-4 w-4 mr-2" /> New Questionnaire
           </Button>
 
-          <AdBanner toolId="mwm" slot={ADSENSE_SLOTS.homeBanner} />
+          <AdBanner toolId="mwm" slot={ADSENSE_SLOTS.inputBanner} />
 
           {templates.length > 0 && (
             <Card>

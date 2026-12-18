@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { ToolId } from '@/lib/storage';
 import { ADSENSE_CLIENT_ID, ADSENSE_CONFIGURED, adsEnabledFor } from '@/lib/adConfig';
+import { currentToolSlug, premiumUrl } from '@/lib/links';
 
 declare global {
   interface Window {
@@ -59,23 +60,41 @@ export function AdBanner({
 
   if (orientation === 'vertical') {
     return (
-      <ins
-        className={`adsbygoogle ${className}`}
-        style={{ display: 'inline-block', width: '160px', height: '600px' }}
-        data-ad-client={ADSENSE_CLIENT_ID}
-        data-ad-slot={slot}
-      />
+      <div className={`inline-block ${className}`}>
+        <ins
+          className="adsbygoogle"
+          style={{ display: 'inline-block', width: '160px', height: '600px' }}
+          data-ad-client={ADSENSE_CLIENT_ID}
+          data-ad-slot={slot}
+        />
+        <RemoveAdsLink />
+      </div>
     );
   }
 
   return (
-    <ins
-      className={`adsbygoogle block ${className}`}
-      style={{ display: 'block' }}
-      data-ad-client={ADSENSE_CLIENT_ID}
-      data-ad-slot={slot}
-      data-ad-format="auto"
-      data-full-width-responsive="true"
-    />
+    <div className={className}>
+      <ins
+        className="adsbygoogle block"
+        style={{ display: 'block' }}
+        data-ad-client={ADSENSE_CLIENT_ID}
+        data-ad-slot={slot}
+        data-ad-format="auto"
+        data-full-width-responsive="true"
+      />
+      <RemoveAdsLink />
+    </div>
+  );
+}
+
+/** Small upsell under each ad: Premium is ad-free. Kept outside the <ins>
+ *  and plainly labelled, so it can't be mistaken for part of the ad. */
+function RemoveAdsLink() {
+  return (
+    <p className="mt-1 text-right text-xs text-muted-foreground">
+      <a className="underline hover:text-foreground" href={premiumUrl('remove_ads', currentToolSlug())}>
+        Remove ads with SEMH Toolkit Premium
+      </a>
+    </p>
   );
 }

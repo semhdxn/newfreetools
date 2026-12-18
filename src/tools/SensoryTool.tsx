@@ -6,9 +6,8 @@ import { getStatementsForArea, getStrategiesForArea, sensoryAreas, statements } 
 import type { ResponseType, SensoryArea, Statement, Strategy } from '@/data/types';
 import { buildToolCsv, downloadToolCsv, type Row } from '@/lib/csv';
 import { useToolSession } from '@/lib/useToolSession';
-import { adsEnabledFor, INTERSTITIAL_EVERY_N_PAGES, ADSENSE_SLOTS } from '@/lib/adConfig';
+import { adsEnabledFor, ADSENSE_SLOTS } from '@/lib/adConfig';
 import { AdBanner } from '@/components/AdBanner';
-import { InterstitialGate } from '@/components/InterstitialGate';
 import { AffiliateDisclosureBanner, AreaProductGrid } from '@/components/AffiliateProducts';
 import { PremiumLockButton } from '@/components/PremiumLockButton';
 import { ResultsUpgradeCard } from '@/components/ResultsUpgradeCard';
@@ -31,8 +30,6 @@ interface SensoryState {
   disclaimerAgreed: boolean;
   permissionConfirmed: boolean;
   circuit: CircuitState | null;
-  /** A state patch waiting to be applied once the interstitial ad's countdown clears. */
-  interstitialPending: Partial<SensoryState> | null;
 }
 
 interface AreaResult {
@@ -264,7 +261,6 @@ export default function SensoryTool() {
     disclaimerAgreed: false,
     permissionConfirmed: false,
     circuit: null,
-    interstitialPending: null,
   });
 
   const [activeCircuitDay, setActiveCircuitDay] = useState<CircuitDay>('mon');
@@ -342,12 +338,7 @@ export default function SensoryTool() {
     }
     if (!patch) return;
 
-    // Every few pages, gate the advance behind an interstitial ad instead of applying it immediately.
-    if (adsEnabledFor('sensory') && currentPageNumber % INTERSTITIAL_EVERY_N_PAGES === 0) {
-      setState((prev) => ({ ...prev, interstitialPending: patch }));
-    } else {
-      setState((prev) => ({ ...prev, ...patch }));
-    }
+    setState((prev) => ({ ...prev, ...patch }));
   };
 
   const prevPage = () => {
@@ -590,19 +581,6 @@ export default function SensoryTool() {
           </Card>
         </div>
       </ToolShell>
-    );
-  }
-
-  // Interstitial ad — blocks continuing until its countdown clears, then
-  // applies whatever page advance was waiting behind it.
-  if (state.interstitialPending) {
-    return (
-      <InterstitialGate
-        toolId="sensory"
-        onContinue={() =>
-          setState((prev) => ({ ...prev, ...(prev.interstitialPending ?? {}), interstitialPending: null }))
-        }
-      />
     );
   }
 
