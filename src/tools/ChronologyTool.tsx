@@ -245,7 +245,8 @@ export default function ChronologyTool() {
 
       const labels = sheet.querySelector<HTMLElement>("[data-report-labels]");
       const key = sheet.querySelector<HTMLElement>("[data-icon-key]");
-      const panels = [labels, key].filter((el): el is HTMLElement => !!el).map(crop);
+      // The key is pinned on screen, so measure it where the image has it.
+      const panels = await withStaticAxis(async () => [labels, key].filter((el): el is HTMLElement => !!el).map(crop));
       if (panels.length) {
         pdf.addPage();
         const panelScale = availW / (1400 * R);
