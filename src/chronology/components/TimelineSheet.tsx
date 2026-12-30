@@ -79,11 +79,11 @@ function Badge({ e, size = 26 }: { e: TimelineEvent; size?: number }) {
 }
 
 /**
- * Keeps the title, key and footer in view while the timeline scrolls sideways. left-6 matches the sheet's
- * px-6, so they keep their padding. The widths are the visible part of ScrollFrame less that padding:
- * change them together with its margins.
+ * Keeps the title, key and footer still and fully in view while the timeline scrolls sideways. left-6 and the
+ * 3rem match the sheet's px-6. --frame-w is the visible width, set by ScrollFrame; any wider than that and
+ * they would be cut off on the right and drift at the end of the scroll.
  */
-const PINNED = "sticky left-6 max-w-[min(calc(100vw-5rem),75rem)] md:max-[1365px]:max-w-[min(calc(100vw-10rem),70rem)]";
+const PINNED = "sticky left-6 max-w-[calc(var(--frame-w,calc(100vw-1rem))-3rem)]";
 
 export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function TimelineSheet({ person, events, hidden, view, hideLow = false, focus = null, simple = false, numbering, onSelect }, ref) {
   const today = todayISO();

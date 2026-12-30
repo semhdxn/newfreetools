@@ -22,6 +22,7 @@ export function ScrollFrame({ children, label }: { children: ReactNode; label: s
   const update = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
+    el.style.setProperty("--frame-w", `${el.clientWidth}px`); // sizes the parts of the sheet that don't scroll
     setCan({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
   }, []);
 
