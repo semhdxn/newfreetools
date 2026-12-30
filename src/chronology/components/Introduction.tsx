@@ -168,6 +168,24 @@ export function Introduction({ hasData, onStart, onSample, onSkip, onOpen }: Pro
             )}
           </div>
 
+          {/* A picture of the "Try a sample" chronology. To refresh it: load the sample, Export PNG, crop off the key, save as webp. */}
+          <figure className="panel space-y-3">
+            <figcaption>
+              <span className="block font-display text-lg font-bold">What a finished chronology looks like</span>
+              <span className="block text-sm text-muted-foreground">This is the sample, and everything in it is fictional. Select the picture to see it full size.</span>
+            </figcaption>
+            <a href="/chronology-sample.webp" target="_blank" rel="noopener" className="block overflow-hidden rounded-lg border">
+              <img
+                src="/chronology-sample.webp"
+                width={4776}
+                height={1960}
+                loading="lazy"
+                alt="Sample chronology from 2012 to 2028, with coloured lanes for living arrangements, education, health, family, professional involvement and significant events, and a wellbeing line underneath. Opens full size in a new tab."
+                className="block h-auto w-full"
+              />
+            </a>
+          </figure>
+
           <p className="text-center text-xs text-muted-foreground">
             Already have a chronology saved as a CSV? Use "Open a saved chronology" below, or drag the file anywhere onto this page.
           </p>
