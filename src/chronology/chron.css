@@ -36,6 +36,8 @@
   padding: 0.375rem 0.875rem; font-size: 0.875rem; font-weight: 500; color: hsl(var(--foreground));
   transition: background-color .15s;
 }
+.chron .btn svg { flex-shrink: 0; }
+.chron .btn.p-0 { padding: 0; }
 .chron .btn:hover { background: hsl(var(--secondary)); }
 .chron .btn:disabled { opacity: .5; pointer-events: none; }
 .chron .btn-primary { border-color: hsl(var(--accent)); background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
@@ -49,7 +51,10 @@
   background: hsl(var(--card)); padding: 0.375rem 0.75rem; font-size: 0.875rem; color: hsl(var(--foreground)); outline: none;
 }
 .chron .field:focus { box-shadow: 0 0 0 2px hsl(var(--ring)); }
+.chron .field.w-auto { width: auto; }
 .chron textarea.field { height: auto; }
+/* iPhones zoom the whole page in when a field under 16px is tapped. */
+@media (max-width: 767px) { .chron .field { font-size: 1rem; } }
 .chron .label { margin-bottom: 0.25rem; display: block; font-size: 0.75rem; font-weight: 600; color: hsl(var(--muted-foreground)); }
 .chron .panel {
   border-radius: 0.75rem; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 1rem;
@@ -80,14 +85,16 @@
   padding: 0.25rem 0.75rem; font-size: 0.875rem; font-weight: 500; color: hsl(var(--foreground));
   cursor: pointer; transition: background-color .12s, border-color .12s;
 }
-.chron .chip:hover:not(:disabled) { background: hsl(var(--secondary)); }
+.chron .chip:hover:not(:disabled):not([aria-checked="true"]) { background: hsl(var(--secondary)); }
 .chron .chip:disabled { opacity: .35; cursor: not-allowed; }
 .chron .chip:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 .chron .chip[aria-checked="true"] { background: hsl(var(--accent)); border-color: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
 .chron .chip[data-accent] { border-left-width: 4px; border-left-color: var(--chip-accent); }
 .chron .date-pick { margin-top: 0.5rem; border-radius: 0.5rem; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 0.5rem; }
+.chron .date-pick .chip { white-space: nowrap; }
+@media (max-width: 639px) { .chron .date-pick .chip { min-height: 2.5rem; padding-inline: 0; font-size: 0.8125rem; } }
 .chron .date-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-bottom: 0.5rem; font-size: 0.75rem; color: hsl(var(--muted-foreground)); }
-.chron .date-crumbs button { text-decoration: underline; font-weight: 600; color: hsl(var(--primary)); }
+.chron .date-crumbs button { padding-block: 0.5rem; text-decoration: underline; font-weight: 600; color: hsl(var(--primary)); }
 
 .chron .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .chron .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -96,5 +103,14 @@
    the timeline sideways; exports and print want them all in place. */
 .chron-static .chron-axis { transform: none !important; box-shadow: none !important; }
 @media print { .chron-axis { transform: none !important; box-shadow: none !important; } }
-.chron-static .print-sheet .sticky { position: static; }
+.chron-static .print-sheet .sticky { position: static; max-width: none; } /* full width, whatever screen it was made on */
 @media print { .chron .print-sheet .sticky { position: static; } }
+
+/* Phones: the lane names shrink to a slim column of icons that stays put while the timeline scrolls sideways.
+   Exports and print keep the full names: they turn this off with .chron-static or by leaving out .lane-labels-compact. */
+@media screen and (max-width: 767px) {
+  html:not(.chron-static) .lane-labels-compact { position: sticky; left: 0; z-index: 26; width: 3rem !important; }
+  html:not(.chron-static) .lane-labels-compact > * { justify-content: center; padding-inline: 0.125rem; border-radius: 0; }
+  html:not(.chron-static) .lane-labels-compact .lane-title { font-size: 9px; line-height: 1.15; text-align: center; }
+  html:not(.chron-static) .lane-labels-compact .lane-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

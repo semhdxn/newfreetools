@@ -49,6 +49,9 @@ const NOUN: Record<string, [string, string]> = {
   significant: ["significant event", "significant events"],
 };
 
+/** Progress bar segment: a thin bar with a taller invisible area around it, so it can be tapped. */
+const BAR = "relative h-2 flex-1 rounded-full before:absolute before:inset-x-0 before:-bottom-1.5 before:-top-3 before:content-['']";
+
 type Phase = "ask" | "entry";
 
 /** Full-screen step-by-step entry: person details, then one category at a time as a series of questions. */
@@ -157,15 +160,15 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   return (
     <div className="fixed inset-0 z-40 flex h-dvh flex-col overflow-hidden bg-background">
       <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-3xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+        <div className="mx-auto flex max-w-3xl flex-col gap-1 px-4 pb-1 pt-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:py-3">
           <p role="note" className="flex min-w-0 items-start gap-2 text-xs text-muted-foreground">
             <Lock size={14} className="mt-0.5 shrink-0" />
-            <span>Nothing you enter leaves this device or is saved. Closing this tab clears everything. Use "Save a copy (CSV)" to keep a copy.</span>
+            <span>Nothing you enter leaves this device or is saved. Closing this tab clears everything.<span className="hidden sm:inline"> Use "Save a copy (CSV)" to keep a copy.</span></span>
           </p>
-          <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm sm:shrink-0">
-            <button type="button" className="inline-flex items-center gap-1 font-medium text-primary underline disabled:no-underline disabled:opacity-50" disabled={!events.length && !person.label && !person.dob && !person.preparedBy} onClick={onExport}><Download size={14} />Save a copy (CSV){dirty && events.length > 0 && <span className="h-2 w-2 rounded-full bg-warning" title="Unsaved changes" />}</button>
+          <span className="flex flex-wrap justify-between gap-x-2 text-xs max-sm:[&>button]:min-h-9 sm:justify-start sm:gap-x-3 sm:gap-y-1 sm:text-sm sm:shrink-0">
+            <button type="button" className="inline-flex items-center gap-1 font-medium text-primary underline disabled:no-underline disabled:opacity-50" disabled={!events.length && !person.label && !person.dob && !person.preparedBy} onClick={onExport}><Download size={14} /><span>Save a copy<span className="max-sm:sr-only"> (CSV)</span></span>{dirty && events.length > 0 && <span className="h-2 w-2 rounded-full bg-warning" title="Unsaved changes" />}</button>
             <button type="button" className="font-medium text-primary underline" onClick={() => fadeTo(onSample)}>Try a sample</button>
-            <button type="button" className="font-medium text-primary underline" onClick={() => fadeTo(onFinish)}>Skip to timeline</button>
+            <button type="button" className="font-medium text-primary underline" onClick={() => fadeTo(onFinish)}><span className="max-sm:sr-only">Skip to </span><span className="max-sm:capitalize">timeline</span></button>
             <button type="button" className="font-medium text-destructive underline" onClick={onStartOver}>Start again</button>
 
           </span>
@@ -199,7 +202,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                   <div key={c.id} className="panel border-l-4" style={{ borderLeftColor: `var(--cat-${c.id})` }}>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <p className="font-bold">{c.name} <span className="text-sm font-normal text-muted-foreground">({list.length})</span></p>
-                      <button type="button" className="text-sm font-medium text-primary underline" onClick={() => go(i + 1)}>Add more</button>
+                      <button type="button" className="-my-2 py-2 text-sm font-medium text-primary underline" onClick={() => go(i + 1)}>Add more</button>
                     </div>
                     {list.length ? (
                       <ul className="divide-y text-sm">
@@ -387,13 +390,13 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
               <span>{Math.round(((step + 1) / TOTAL) * 100)}%</span>
             </div>
             <div className="flex gap-1">
-              <button type="button" aria-label="About the young person" onClick={() => go(0)} className="h-2 flex-1 rounded-full bg-primary" style={{ opacity: 1 }} />
+              <button type="button" aria-label="About the young person" onClick={() => go(0)} className={`${BAR} bg-primary`} style={{ opacity: 1 }} />
               {CATEGORIES.map((c, i) => (
                 <button key={c.id} type="button" onClick={() => go(i + 1)} aria-label={c.name} title={c.name}
-                  className="h-2 flex-1 rounded-full" style={{ backgroundColor: `var(--cat-${c.id})`, opacity: i + 1 <= step ? 1 : 0.2 }} />
+                  className={BAR} style={{ backgroundColor: `var(--cat-${c.id})`, opacity: i + 1 <= step ? 1 : 0.2 }} />
               ))}
               <button type="button" aria-label="Review" title="Review" onClick={() => go(REVIEW)}
-                className="h-2 flex-1 rounded-full bg-foreground" style={{ opacity: isReview ? 1 : 0.2 }} />
+                className={`${BAR} bg-foreground`} style={{ opacity: isReview ? 1 : 0.2 }} />
             </div>
           </div>
           <div className="flex items-center justify-between gap-2">
