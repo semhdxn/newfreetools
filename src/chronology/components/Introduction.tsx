@@ -1,6 +1,6 @@
-import { TestingNotice } from "@/chronology/components/TestingNotice";
 import { useState } from "react";
-import { ArrowRight, Check, ChevronDown, Download, FolderOpen, FileText, Globe, Lock, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Download, FolderOpen, FileText, FlaskConical, Globe, Lock, Sparkles } from "lucide-react";
+import { PREMIUM_URL } from "@/lib/links";
 
 interface Props {
   /** True when a chronology is already on screen (entered or imported). */
@@ -13,9 +13,17 @@ interface Props {
 }
 
 const OUTPUTS = [
-  { icon: <FileText size={18} />, name: "One-page PDF report", desc: "The whole timeline on a single page — for meetings, reviews and the file." },
-  { icon: <Globe size={18} />, name: "Detailed HTML file", desc: "The full timeline with dates, notes and searchable events. Opens offline in any browser." },
-  { icon: <Download size={18} />, name: "CSV you can keep", desc: "Every entry in a spreadsheet you can store, print, or re-open here later." },
+  { icon: <FileText size={18} />, name: "One-page PDF", desc: "For meetings and reviews" },
+  { icon: <Globe size={18} />, name: "Detailed HTML", desc: "Searchable, works offline" },
+  { icon: <Download size={18} />, name: "CSV to keep", desc: "Reopen and edit it later" },
+];
+
+/** Made-up events for the illustration beside the intro. The colours are only there to tell the dots apart. */
+const EXAMPLE = [
+  { year: "2018", label: "Starts primary school", color: "var(--cat-living)" },
+  { year: "2021", label: "Moves home", color: "var(--cat-education)" },
+  { year: "2023", label: "Attendance drops", color: "var(--cat-health)" },
+  { year: "2024", label: "Support in place", color: "var(--cat-family)" },
 ];
 
 const STEPS = [
@@ -61,36 +69,57 @@ export function Introduction({ hasData, onStart, onSample, onSkip, onOpen }: Pro
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className={`mx-auto max-w-3xl space-y-5 px-4 py-6 sm:py-8 ${fading ? "" : "fade-in"}`}>
-          <div className="space-y-2">
-            <h2 id="intro-title" className="font-display text-3xl font-extrabold sm:text-4xl">
-              Build a young person's chronology
-            </h2>
-            <p className="max-w-prose text-sm text-muted-foreground sm:text-base">
-              A private way to turn a written history into a clear timeline. Everything is typed in here and
-              drawn on this screen — nothing is uploaded, and nothing is remembered when the tab closes.
-            </p>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button type="button" className="btn btn-primary" onClick={() => fadeTo(onStart)}>
-                Start step by step <ArrowRight size={15} />
-              </button>
-              <button type="button" className="btn" onClick={onOpen}>
-                <FolderOpen size={15} /> Open a saved chronology (CSV)
-              </button>
-              <button type="button" className="btn" onClick={() => fadeTo(onSample)}>
-                <Sparkles size={15} /> Try a sample
-              </button>
+          <div className="panel grid items-center gap-6 sm:grid-cols-[1.15fr_1fr] sm:gap-8 sm:!p-8">
+            <div className="space-y-3">
+              <h2 id="intro-title" className="font-display text-3xl font-extrabold leading-tight sm:text-4xl sm:leading-tight">
+                Build a young person's chronology
+              </h2>
+              <p className="text-sm text-muted-foreground sm:text-base">
+                Turn a written history into a clear timeline. Nothing is uploaded, and nothing is kept when you close the tab.
+              </p>
             </div>
-            <TestingNotice className="max-w-prose" />
+
+            <figure>
+              <figcaption className="mb-2 text-xs font-medium text-muted-foreground">Example timeline</figcaption>
+              <ol className="relative space-y-2.5 before:absolute before:bottom-5 before:left-[6px] before:top-5 before:w-0.5 before:bg-border before:content-['']">
+                {EXAMPLE.map((e) => (
+                  <li key={e.year} className="relative flex items-center gap-3">
+                    <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 rounded-full ring-4 ring-card" style={{ background: e.color }} />
+                    <span
+                      className="min-w-0 rounded-lg border px-3 py-2 text-sm"
+                      style={{
+                        background: `color-mix(in oklab, ${e.color} 9%, hsl(var(--card)))`,
+                        borderColor: `color-mix(in oklab, ${e.color} 30%, hsl(var(--card)))`,
+                      }}
+                    >
+                      <span className="mr-2 font-bold tabular-nums">{e.year}</span>{e.label}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </figure>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            {OUTPUTS.map((o) => (
-              <div key={o.name} className="panel space-y-2">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-notice text-notice-foreground">{o.icon}</span>
-                <p className="font-display font-bold leading-snug">{o.name}</p>
-                <p className="text-sm text-muted-foreground">{o.desc}</p>
-              </div>
-            ))}
+          <div className="space-y-3">
+            <ul aria-label="What you can download" className="panel grid divide-y !p-0 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              {OUTPUTS.map((o) => (
+                <li key={o.name} className="flex items-center gap-3 px-4 py-3 sm:py-4">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-notice text-notice-foreground">{o.icon}</span>
+                  <span className="min-w-0">
+                    <span className="block font-display text-sm font-bold leading-snug">{o.name}</span>
+                    <span className="block text-xs text-muted-foreground">{o.desc}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p role="note" className="flex items-start gap-1.5 px-1 text-xs text-muted-foreground">
+              <FlaskConical size={14} className="mt-px shrink-0 text-warning" />
+              <span>
+                <strong className="text-foreground">Free while we test it.</strong> It will move to the premium{" "}
+                <a className="underline hover:text-foreground" href={PREMIUM_URL} target="_blank" rel="noreferrer noopener">SEMH Toolkit</a>{" "}
+                and leave this site, so keep a CSV of your work.
+              </span>
+            </p>
           </div>
 
           <div className="panel">
@@ -139,8 +168,26 @@ export function Introduction({ hasData, onStart, onSample, onSkip, onOpen }: Pro
             )}
           </div>
 
+          {/* A picture of the "Try a sample" chronology. To refresh it: load the sample, Export PNG, crop off the key, save as webp. */}
+          <figure className="panel space-y-3">
+            <figcaption>
+              <span className="block font-display text-lg font-bold">What a finished chronology looks like</span>
+              <span className="block text-sm text-muted-foreground">This is the sample, and everything in it is fictional. Select the picture to see it full size.</span>
+            </figcaption>
+            <a href="/chronology-sample.webp" target="_blank" rel="noopener" className="block overflow-hidden rounded-lg border">
+              <img
+                src="/chronology-sample.webp"
+                width={4776}
+                height={1960}
+                loading="lazy"
+                alt="Sample chronology from 2012 to 2028, with coloured lanes for living arrangements, education, health, family, professional involvement and significant events, and a wellbeing line underneath. Opens full size in a new tab."
+                className="block h-auto w-full"
+              />
+            </a>
+          </figure>
+
           <p className="text-center text-xs text-muted-foreground">
-            Already have a chronology saved as a CSV? Use "Open a saved chronology" above, or drag the file anywhere onto this page.
+            Already have a chronology saved as a CSV? Use "Open a saved chronology" below, or drag the file anywhere onto this page.
           </p>
         </div>
       </div>
@@ -152,6 +199,9 @@ export function Introduction({ hasData, onStart, onSample, onSkip, onOpen }: Pro
           </button>
           <button type="button" className="btn" onClick={() => fadeTo(onSample)}>
             <Sparkles size={15} /> Try a sample
+          </button>
+          <button type="button" className="btn" onClick={onOpen}>
+            <FolderOpen size={15} /> Open a saved chronology{!hasData && " (CSV)"}
           </button>
           {hasData && (
             <button type="button" className="btn ml-auto" onClick={() => fadeTo(onSkip)}>
