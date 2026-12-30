@@ -468,6 +468,16 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
       {hasData && (
       <div className="mx-auto max-w-7xl px-4 pb-4">
+        <div className="no-print flex justify-center">
+          <label className="inline-flex items-center gap-1.5 text-sm">
+            <span className="font-medium">View</span>
+            <select className="field w-auto" value={view} onChange={(e) => setView(e.target.value as TimelineView)}>
+              <option value="lanes">Simple (category lanes)</option>
+              <option value="story">Story</option>
+              <option value="numbered">Detailed (numbered)</option>
+            </select>
+          </label>
+        </div>
         <ScrollFrame label="Timeline. Use the arrow buttons or arrow keys to scroll sideways.">
           <TimelineSheet ref={sheetRef} person={redact?.person ?? person} events={(redact ? events.map(redact.clean) : events).filter(byShow)} hidden={hidden} view={view} hideLow={hideLow} focus={focusRange} simple={simple} onSelect={(e) => setEditing(e)} />
         </ScrollFrame>
@@ -648,14 +658,6 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
               <Plus size={22} strokeWidth={2.6} />
             </button>
             {hasData && (<>
-              <label className="inline-flex items-center gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">View</span>
-                <select className="field w-auto" value={view} onChange={(e) => setView(e.target.value as TimelineView)}>
-                  <option value="lanes">Simple (category lanes)</option>
-                  <option value="story">Story</option>
-                  <option value="numbered">Detailed (numbered)</option>
-                </select>
-              </label>
               <span className="inline-flex flex-wrap items-center gap-1.5 text-sm">
                 <label className="inline-flex items-center gap-1.5">
                   <span className="font-medium">Focus</span>
