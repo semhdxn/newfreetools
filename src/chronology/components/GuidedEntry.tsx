@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Download, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { CATEGORIES, displayLabel, formatDate, newId, wantsLocation, type Person, type Significance, type TimelineEvent } from "@/chronology/lib/timeline";
-import { UK_LOCATIONS } from "@/chronology/lib/locations";
+import { TownInput } from "@/chronology/components/TownInput";
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
 import { SCHOOL_START_HINT, STARTED_SCHOOL, suggestSchoolStart } from "@/chronology/lib/schoolStart";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
-import { AdditionalInfo } from "@/chronology/components/AdditionalInfo";
+import { NotesSection } from "@/chronology/components/NotesSection";
 import { WellbeingInput } from "@/chronology/components/WellbeingInput";
 import { wellbeingOf, type WellbeingImpact } from "@/chronology/lib/wellbeing";
 import { iconFor } from "@/chronology/lib/icons";
@@ -49,7 +49,7 @@ const NOUN: Record<string, [string, string]> = {
   significant: ["significant event", "significant events"],
 };
 
-type Phase = "ask" | "entry" | "another";
+type Phase = "ask" | "entry";
 
 /** Full-screen step-by-step entry: person details, then one category at a time as a series of questions. */
 export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, onStep, onFinish, onSample, onStartOver, onExport, dirty, onEdit, onDelete }: Props) {
@@ -57,7 +57,6 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const cat = step > 0 && !isReview ? CATEGORIES[step - 1]! : null;
   const types = (cat?.types ?? []) as readonly string[];
   const [phase, setPhase] = useState<Phase>("ask");
-  const [lastAdded, setLastAdded] = useState<TimelineEvent | null>(null);
   const [enteredDate, setDate] = useState("");
   const [datePicked, setDatePicked] = useState(false); // chosen by hand, so never replaced by a suggestion
   const [type, setType] = useState<string>(types[0] ?? "");
@@ -65,7 +64,6 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const [significance, setSignificance] = useState<Significance>("medium");
   const [error, setError] = useState("");
   const [hasEnd, setHasEnd] = useState(true);
-  const [approximate, setApproximate] = useState(false);
   const [critical, setCritical] = useState(false);
   const [note, setNote] = useState("");
   const [closedNote, setClosedNote] = useState("");
@@ -76,6 +74,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const [pStep, setPStep] = useState(() => (!person.label ? 0 : !person.dob ? 1 : !person.preparedBy ? 2 : 3));
   const [pReturn, setPReturn] = useState(false);
   const [fading, setFading] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
 
   /** Fade the current screen out, swap to the next one, then fade it in. */
   const fadeTo = (run: () => void) => {
@@ -91,16 +90,14 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const needsLabel = cat?.id === "significant" && type.trim().toLowerCase() === "other";
   const last = step >= TOTAL - 1;
   const inCat = cat ? events.filter((e) => e.category === cat.id).sort((a, b) => a.start.localeCompare(b.start)) : [];
-  const shown = lastAdded ? events.find((e) => e.id === lastAdded.id) ?? null : null;
-  const view: Phase = phase === "another" && !shown ? "ask" : phase;
   const [one, many] = cat ? NOUN[cat.id] ?? [cat.name.toLowerCase(), cat.name.toLowerCase()] : ["", ""];
 
   const applyStep = (n: number) => {
     const c = n > 0 && n < REVIEW ? CATEGORIES[n - 1] : undefined;
     onStep(n); setType(c?.types[0] ?? ""); setLabel(""); setError(""); setEnd(""); setLocation("");
-    setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setCritical(false); setNote(""); setClosedNote("");
+    setWellbeingImpact(undefined); setWellbeingNote(""); setCritical(false); setNote(""); setClosedNote("");
     setHasEnd(!!c && (c.id === "living" || c.id === "education"));
-    setPhase("ask"); setLastAdded(null); setDate("");
+    setPhase("ask"); setDate("");
     window.scrollTo?.(0, 0);
   };
   const go = (n: number) => fadeTo(() => applyStep(n));
@@ -114,7 +111,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     if (prev) setDate(prev.end || prev.start);
     else if (cat?.id === "living" && person.dob) setDate(person.dob);
     setLabel(""); setEnd(""); setError(""); setLocation("");
-    setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setCritical(false); setNote("");
+    setWellbeingImpact(undefined); setWellbeingNote(""); setCritical(false); setNote(""); setClosedNote("");
     setHasEnd(periodCat);
     setPhase("entry");
   });
@@ -131,13 +128,12 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
 
 
   const commit = () => {
-    if (!cat) return;
+    if (!cat || fading) return;
     if (!date) { setError("Choose a month and year"); return; }
     if (needsLabel && !label.trim()) { setError('Please describe the event in the label ("Other" needs a description)'); return; }
     const useEnd = periodCat && hasEnd && end;
     if (useEnd && end < date) { setError("The 'to' date is before the 'from' date"); return; }
     setError("");
-    setDatePicked(false);
     let closed = "";
     if (periodCat) {
       const open = inCat.filter((e) => !e.end && !e.ongoing && e.start < date).pop();
@@ -146,18 +142,13 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     const ev: TimelineEvent = {
       id: newId(), category: cat.id, type, label: label.trim() || type, location: locField ? location.trim() : "",
       start: date, startPrecision: "month", end: useEnd ? end : "", endPrecision: "month",
-      ongoing: false, approximate, significance, note: note.trim(), critical,
+      ongoing: false, approximate: false, significance, note: note.trim(), critical,
       wellbeingImpact, wellbeingNote: wellbeingNote.trim(),
     };
     onAdd(ev);
-    setLastAdded(ev);
     setClosedNote(closed);
-    // Straight back to a fresh form that follows on from this one, so several entries can be made in a row.
-    fadeTo(() => {
-      setDate(ev.end || ev.start); setLabel(""); setEnd(""); setLocation(""); setError("");
-      setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setCritical(false); setNote("");
-      setPhase("entry");
-    });
+    // Back to this section's "Add more?" screen, with the new entry in the list below it.
+    fadeTo(() => { setPhase("ask"); if (mainRef.current) mainRef.current.scrollTop = 0; });
   };
 
 
@@ -165,7 +156,6 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
 
   return (
     <div className="fixed inset-0 z-40 flex h-dvh flex-col overflow-hidden bg-background">
-      <datalist id="uk-towns-g">{UK_LOCATIONS.map((t) => <option key={t} value={t} />)}</datalist>
       <header className="border-b bg-card">
         <div className="mx-auto flex max-w-3xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <p role="note" className="flex min-w-0 items-start gap-2 text-xs text-muted-foreground">
@@ -182,7 +172,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
         </div>
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto">
+      <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
         <div key={`${step}-${pStep}-${phase}`} className={`mx-auto max-w-3xl space-y-5 px-4 py-6 ${fading ? "fade-out" : "fade-in"}`}>
           {isReview ? (
             <>
@@ -295,13 +285,14 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                 <h2 className="text-2xl font-extrabold">{cat.name}</h2>
                 <p className="text-sm text-muted-foreground">{QUESTIONS[cat.id] ?? `Add any ${cat.name.toLowerCase()} events.`}</p>
               </div>
-              {view === "ask" && (
+              {phase === "ask" && (
                 <div className="panel space-y-4">
+                  {closedNote && <p role="status" className="rounded-lg bg-notice px-3 py-2 text-sm text-notice-foreground">{closedNote}</p>}
                   <p className="text-lg font-bold">
                     {inCat.length ? `You have ${inCat.length} ${inCat.length === 1 ? one : many}. Add more?` : `Do you want to add ${many}?`}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className="btn btn-primary" onClick={() => startEntry()}><Check size={15} /> Yes</button>
+                    <button type="button" className="btn btn-primary" onClick={() => startEntry()}><Plus size={15} /> {inCat.length ? "Yes, add another" : "Yes, add one"}</button>
                     <button type="button" className="btn" onClick={() => go(step + 1)}>No, {nextName ? `next: ${nextName}` : "continue"}</button>
                   </div>
                   <div>
@@ -322,26 +313,8 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                   </div>
                 </div>
               )}
-              {phase === "another" && shown && (
-                <div className="panel space-y-4">
-                  <p className="text-sm text-muted-foreground">
-                    Added: <span className="font-semibold text-foreground">{shown.label}</span>, {formatDate(shown.start, "month")}{shown.end ? ` – ${formatDate(shown.end, "month")}` : ""}
-                  </p>
-                  <p className="text-lg font-bold">Add another {one}?</p>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className="btn btn-primary" onClick={() => startEntry()}><Plus size={15} /> Yes, add another</button>
-                    <button type="button" className="btn" onClick={() => go(step + 1)}>No, {nextName ? `next: ${nextName}` : "continue"}</button>
-                  </div>
-                </div>
-              )}
               {phase === "entry" && (
               <form className="panel grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); commit(); }}>
-                {shown && (
-                  <p role="status" className="rounded-lg bg-notice px-3 py-2 text-sm text-notice-foreground sm:col-span-2">
-                    <Check size={14} className="mr-1 inline" />Added <span className="font-semibold">{displayLabel(shown)}</span>, {formatDate(shown.start, "month")}{shown.end ? ` - ${formatDate(shown.end, "month")}` : ""}.
-                    {closedNote && <span className="block">{closedNote}</span>}
-                  </p>
-                )}
                 <p className="text-lg font-bold sm:col-span-2">Enter the {inCat.length ? "next" : "first"} {one}</p>
                 <ChipSelect className="sm:col-span-2" label="Type" options={types.map((t) => ({ value: t, label: t }))} value={type} onChange={setType} />
                 {cat.id === "significant" && <p className="-mt-1 text-xs text-muted-foreground sm:col-span-2">Choose "Other" for any adverse childhood experience or circumstance not listed here, and describe it in the label.</p>}
@@ -363,30 +336,21 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                 </div>
                 {locField && (
                   <div className="sm:col-span-2">
-                    <span className="label">Town or city</span>
-                    <input className="field" list="uk-towns-g" value={location} placeholder="e.g. Leeds" autoComplete="off" onChange={(e) => setLocation(e.target.value)} />
+                    <TownInput value={location} onChange={setLocation} />
                   </div>
                 )}
                 <ChipSelect className="sm:col-span-2" label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
                 <div className="sm:col-span-2">
                   <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={critical} onChange={(e) => setCritical(e.target.checked)} /><span><span className="font-medium">Critical event</span><span className="block text-xs text-muted-foreground">Tick if this was a critical event in the young person's story. You can filter to these on the timeline.</span></span></label>
                 </div>
-                <div className="sm:col-span-2">
-                  <AdditionalInfo hasValue={!!note || approximate || !!wellbeingImpact || !!wellbeingNote}>
-                    <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={approximate} onChange={(e) => setApproximate(e.target.checked)} /> Date approximate</label>
-                    <div>
-                      <span className="label">Note</span>
-                      <textarea className="field min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything else worth recording (avoid full names)" />
-                    </div>
-                    <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
-                  </AdditionalInfo>
+                <div className="space-y-3 sm:col-span-2">
+                  <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
+                  <NotesSection value={note} onChange={setNote} />
                 </div>
                 {error && <p className="text-xs text-destructive sm:col-span-2">{error}</p>}
                 <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-                  <button type="submit" className="btn btn-primary h-10"><Check size={16} /> {lastAdded ? "Save and add another" : "Save"}</button>
-                  {lastAdded
-                    ? <button type="button" className="btn h-10" onClick={() => go(step + 1)}>Done with this section</button>
-                    : <button type="button" className="btn h-10" onClick={() => fadeTo(() => setPhase("ask"))}>Cancel</button>}
+                  <button type="submit" className="btn btn-primary h-10"><Check size={16} /> Save</button>
+                  <button type="button" className="btn h-10" onClick={() => fadeTo(() => setPhase("ask"))}>Cancel</button>
                 </div>
               </form>
               )}
@@ -436,7 +400,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
             <button type="button" className="btn" disabled={step === 0} onClick={() => go(step - 1)}><ArrowLeft size={15} /> Back</button>
             {last ? (
               <button type="button" className="btn btn-primary" onClick={() => fadeTo(onFinish)}><Check size={15} /> Finish and view timeline</button>
-            ) : cat && view === "ask" ? null : (
+            ) : cat && phase === "ask" ? null : (
               <button type="button" className={`btn min-w-0 ${phase === "entry" ? "" : "btn-primary"}`} onClick={() => go(step + 1)}>
                 <span className="truncate">{cat && !inCat.length ? "Skip" : "Next"}: {nextName}</span> <ArrowRight size={15} />
               </button>
