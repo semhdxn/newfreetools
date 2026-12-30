@@ -1,3 +1,4 @@
+import { ChipSelect, type ChipOption } from "@/chronology/components/ChipSelect";
 import { WELLBEING_OPTIONS, type WellbeingImpact } from "@/chronology/lib/wellbeing";
 
 interface Props {
@@ -6,17 +7,16 @@ interface Props {
   onChange: (impact: WellbeingImpact | undefined, note: string) => void;
 }
 
+const IMPACT_OPTIONS: ChipOption<WellbeingImpact | "">[] = [
+  { value: "", label: "Unassessed" },
+  ...WELLBEING_OPTIONS.map((o) => ({ value: o.value, label: `${o.symbol} ${o.label}` })),
+];
+
 export function WellbeingInput({ impact, note = "", onChange }: Props) {
   return (
-    <fieldset className="min-w-0 space-y-2 border-t pt-3">
+    <fieldset className="min-w-0 space-y-2">
       <legend className="text-sm font-semibold">In your judgement, how did this affect their wellbeing? (optional)</legend>
-      <label className="label">
-        Practitioner judgement
-        <select aria-label="Practitioner judgement" className="field mt-1" value={impact ?? ""} onChange={(e) => onChange(WELLBEING_OPTIONS.find((o) => o.value === e.target.value)?.value, note)}>
-          <option value="">Unassessed — leave blank</option>
-          {WELLBEING_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.symbol} {o.label}</option>)}
-        </select>
-      </label>
+      <ChipSelect label="Practitioner judgement" options={IMPACT_OPTIONS} value={impact ?? ""} onChange={(v) => onChange(v || undefined, note)} />
       <label className="label">
         Reason for your judgement (optional)
         <textarea aria-label="Reason for your judgement (optional)" className="field mt-1 min-h-16" value={note} autoComplete="off" onChange={(e) => onChange(impact, e.target.value)} />
