@@ -1,7 +1,7 @@
 import { FlaskConical } from "lucide-react";
 import { PREMIUM_URL } from "@/lib/links";
 
-/** Shown on every screen of the tool: it's a temporary test run before moving into the premium toolkit. */
+/** Shown under the timeline (the start page has its own one-line version): it's a temporary test run before moving into the premium toolkit. */
 export function TestingNotice({ className = "" }: { className?: string }) {
   return (
     <p role="note" className={`flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground sm:text-sm ${className}`}>
