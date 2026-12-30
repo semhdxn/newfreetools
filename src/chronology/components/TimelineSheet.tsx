@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { CATEGORIES, catById, displayLabel, formatDate, todayISO, yearFrac, type Person, type TimelineEvent } from "@/chronology/lib/timeline";
+import { CATEGORIES, ageInYear, catById, dateText, displayLabel, formatDate, shownEvents, todayISO, yearFrac, type Person, type TimelineEvent } from "@/chronology/lib/timeline";
 import { categoryIcon, iconFor } from "@/chronology/lib/icons";
 import { homeMoves, isMarker, totalsUpTo } from "@/chronology/lib/insights";
 import { ArrowRight, Ban, GraduationCap, Home, Route, Star, Users } from "lucide-react";
@@ -49,10 +49,7 @@ const typeColour = (e: TimelineEvent) => {
   return `oklch(from var(--cat-${e.category}) l c calc(h + ${shift}))`;
 };
 
-const dateText = (e: TimelineEvent) =>
-  `${e.approximate ? "c. " : ""}${formatDate(e.start, e.startPrecision)}${e.ongoing ? " – ongoing" : e.end ? ` – ${formatDate(e.end, e.endPrecision)}` : ""}`;
-
-function Badge({ e, size = 26 }: { e: TimelineEvent; size?: number }) {
+export function Badge({ e, size = 26 }: { e: TimelineEvent; size?: number }) {
   const Icon = iconFor(e.category, e.type);
   const high = e.significance === "high";
   const s = high ? size + 6 : e.significance === "low" ? size - 6 : size;
@@ -92,10 +89,7 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
   const todayF = yearFrac(today);
   const endF = (e: TimelineEvent) => yearFrac(e.ongoing ? today : e.end || e.start);
   const visibleCats = CATEGORIES.filter((c) => !hidden.has(c.id));
-  const visible = events
-    .filter((e) => !hidden.has(e.category) && !(hideLow && e.significance === "low"))
-    .filter((e) => !focus || (yearFrac(e.start) < focus[1] && endF(e) >= focus[0]))
-    .sort((a, b) => a.start.localeCompare(b.start));
+  const visible = shownEvents(events, { hidden, hideLow, focus });
 
   let minY: number, maxY: number;
   if (focus) {
@@ -130,11 +124,11 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
         </div>
       ))}
       {years.map((y) => {
-        const age = dobF !== null ? y - Math.floor(dobF) : null;
+        const age = ageInYear(person.dob, y);
         return (
           <div key={y} className="absolute top-[24px] -translate-x-1/2 whitespace-nowrap text-xs" style={{ left: xY(y) }}>
             <span className="font-bold text-foreground">{y}</span>
-            {age !== null && age >= 0 && <span className="ml-0.5 text-[9px] text-muted-foreground">age {age}</span>}
+            {age !== null && <span className="ml-0.5 text-[9px] text-muted-foreground">age {age}</span>}
           </div>
         );
       })}

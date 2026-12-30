@@ -6,6 +6,7 @@ import { TestingNotice } from "@/chronology/components/TestingNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ChevronDown, ChevronUp, Download, FileText, Globe, ListChecks, Lock, Pencil, Plus, Printer, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { AGE_BANDS, TimelineSheet, type TimelineView } from "@/chronology/components/TimelineSheet";
+import { TimelineList } from "@/chronology/components/TimelineList";
 import { ExportOptionsDialog, type ExportOpts } from "@/chronology/components/ExportOptionsDialog";
 import { ScrollFrame, withStaticAxis } from "@/chronology/components/ScrollFrame";
 import { TimelineSummary } from "@/chronology/components/TimelineSummary";
@@ -22,7 +23,7 @@ import { ImportPreview } from "@/chronology/components/ImportPreview";
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
 import { Menu, MenuItem } from "@/chronology/components/Menu";
 import {
-  CATEGORIES, catById, displayLabel, downloadBlob, emptyPerson, eventKey, formatDate, newId, parseCSV, safeRef, templateCSV, toCSV, todayISO,
+  CATEGORIES, catById, dateText, displayLabel, downloadBlob, emptyPerson, eventKey, formatDate, newId, parseCSV, safeRef, shownEvents, templateCSV, toCSV, todayISO,
   type ImportResult, type Person, type TimelineEvent,
 } from "@/chronology/lib/timeline";
 
@@ -38,6 +39,9 @@ const safeRatio = (node: HTMLElement) => {
 
 type HtmlOpts = ExportOpts;
 
+/** Phones held either way up. Only read once, as the page opens, so turning the phone or picking another view is never overridden. */
+const isPhone = () => window.matchMedia("(max-width: 767px), (pointer: coarse) and (max-height: 500px)").matches;
+
 export default function ChronologyTool() {
   const [person, setPerson] = useState<Person>(emptyPerson);
   const [events, setEvents] = useState<TimelineEvent[]>([]);
@@ -52,7 +56,10 @@ export default function ChronologyTool() {
   const [dragging, setDragging] = useState(false);
   const [paper, setPaper] = useState<"a4" | "a3">("a4");
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<TimelineView>("lanes");
+  const [screenView, setScreenView] = useState<TimelineView | "list">(() => (isPhone() ? "list" : "lanes"));
+  const listView = screenView === "list";
+  // Downloads and printing always use a timeline layout, so the list falls back to the standard one.
+  const view: TimelineView = listView ? "lanes" : screenView;
   const [criticalOnly, setCriticalOnly] = useState(false);
   const [hideLow, setHideLow] = useState(false);
   const [simple, setSimple] = useState(false);
@@ -82,6 +89,7 @@ export default function ChronologyTool() {
   const [barH, setBarH] = useState(80);
   const sheetRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const hasData = events.length > 0 || !!person.label || !!person.dob || !!person.preparedBy;
   // Details stay tucked away once they're filled in; the form is only forced open on a blank sheet.
@@ -137,11 +145,9 @@ export default function ChronologyTool() {
   }, [showAdd]);
 
   const sorted = useMemo(() => [...events].sort((a, b) => a.start.localeCompare(b.start)), [events]);
-  // One definition of "what is on screen", used by the PDF and HTML downloads so they match the timeline.
   const byShow = (e: TimelineEvent) => !criticalOnly || !!e.critical;
-  const isShown = (e: TimelineEvent) =>
-    byShow(e) && !hidden.has(e.category) && !(hideLow && e.significance === "low") &&
-    (!focusRange || (Number(e.start.slice(0, 4)) < focusRange[1] && Number((e.end || e.start).slice(0, 4)) + 1 > focusRange[0]));
+  // What is on screen, used by the PDF and HTML downloads too so they match it.
+  const shown = useMemo(() => shownEvents(events, { hidden, hideLow, criticalOnly, focus: focusRange }), [events, hidden, hideLow, criticalOnly, focusRange]);
   const activeFilters = hidden.size + (focus !== "all" ? 1 : 0) + (hideLow ? 1 : 0) + (criticalOnly ? 1 : 0);
   const updatePerson = (p: Partial<Person>) => { setPerson((o) => ({ ...o, ...p })); setDirty(true); };
   const fileBase = () => `timeline_${safeRef(person.label)}_${todayISO()}`;
@@ -226,7 +232,7 @@ export default function ChronologyTool() {
       // Maximise the whole timeline onto this one page rather than splitting it across several.
       const scale = Math.min(availW / bw, availH / bh);
       if (scale <= 0) throw new Error("Report too large");
-      const visible = sorted.filter(isShown);
+      const visible = shown;
       const n = reportCounts(visible);
       pdf.setFontSize(12);
       pdf.text(`Chronology overview: ${person.label || "-"}`, m, m + 4.5);
@@ -278,7 +284,7 @@ export default function ChronologyTool() {
     setBusy(true);
     try {
       const { exportPagedPdf } = await loadPagedPdf();
-      await exportPagedPdf({ person, events: sorted.filter(isShown), hidden, view, paper, opts, fileName: `${fileBase()}_report.pdf` });
+      await exportPagedPdf({ person, events: shown, hidden, view, paper, opts, fileName: `${fileBase()}_report.pdf` });
     } catch (err) {
       console.error("Paged PDF export failed:", err);
       setToast(err instanceof ExportLoadError ? err.message : `Could not create the PDF report (${err instanceof Error ? err.message : "unknown error"}).`);
@@ -287,7 +293,7 @@ export default function ChronologyTool() {
 
   const exportHTML = async (opts: HtmlOpts) => {
     setBusy(true);
-    const realPerson = person, realSorted = sorted;
+    const realPerson = person, realShown = shown;
     try {
       const person = opts.ids ? realPerson : { ...realPerson, label: "Reference removed", dob: "", preparedBy: "" };
       const clean = (e: TimelineEvent) => ({ ...e, note: opts.notes ? e.note : "", wellbeingNote: opts.notes ? e.wellbeingNote : "", location: opts.towns ? e.location : "" });
@@ -310,7 +316,7 @@ export default function ChronologyTool() {
       });
       setRedact(null);
       const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-      const visible = realSorted.filter(isShown).map(clean);
+      const visible = realShown.map(clean);
       const rows = visible.map((e) => {
         const when = formatDate(e.start, e.startPrecision) + (e.end ? ` – ${formatDate(e.end, e.endPrecision)}` : e.ongoing ? " – ongoing" : "");
         return `<tr data-cat="${esc(e.category)}" data-sig="${e.significance}" data-crit="${e.critical ? 1 : 0}"><td>${e.approximate ? "c. " : ""}${esc(when)}</td><td>${esc(catById(e.category)?.name ?? e.category)}</td><td>${esc(e.type)}</td><td>${esc(displayLabel(e))}</td><td class="sig-${e.significance}">${e.significance}${e.critical ? " · <strong>critical</strong>" : ""}</td><td>${esc(wellbeingOf(e).label)}<br><small>Practitioner judgement</small>${e.wellbeingNote ? `<br>${esc(e.wellbeingNote).replace(/\n/g, "<br>")}` : ""}</td><td>${esc(e.note).replace(/\n/g, "<br>")}</td></tr>`;
@@ -375,7 +381,6 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
     setEvents((o) => [...o, ev]); setDirty(true);
     setUndoEvs((u) => u.slice(0, -1)); setToast(`Restored "${displayLabel(ev)}".`);
   };
-  const dateLabel = (e: TimelineEvent) => `${e.approximate ? "c. " : ""}${formatDate(e.start, e.startPrecision)}${e.ongoing ? " – ongoing" : e.end ? ` – ${formatDate(e.end, e.endPrecision)}` : ""}`;
 
   return (
     <div
@@ -475,29 +480,37 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
       {hasData && (
       <div className="mx-auto max-w-7xl px-4 pb-4">
-        {smallNotice && <SmallScreenNotice className="mb-3" onDismiss={() => setSmallNotice(false)} />}
+        {smallNotice && !listView && <SmallScreenNotice className="mb-3" onDismiss={() => setSmallNotice(false)} />}
         <div className="no-print flex justify-center">
           <label className="inline-flex items-center gap-1.5 text-sm">
             <span className="font-medium">View</span>
-            <select className="field w-auto" value={view} onChange={(e) => setView(e.target.value as TimelineView)}>
+            <select className="field w-auto" value={screenView} onChange={(e) => setScreenView(e.target.value as TimelineView | "list")}>
+              <option value="list">List</option>
               <option value="lanes">Simple (category lanes)</option>
               <option value="story">Story</option>
               <option value="numbered">Detailed (numbered)</option>
             </select>
           </label>
         </div>
+        {listView && (
+          <TimelineList ref={listRef} person={person} all={sorted} shown={shown} hidden={hidden} onHidden={setHidden} onEdit={(e) => setEditing(e)}
+            onShowAll={() => { setHidden(new Set()); setHideLow(false); setCriticalOnly(false); setFocus("all"); }} />
+        )}
+        {/* The downloads and printing are made from the timeline, so behind the list it stays on the page, tucked away. */}
+        <div className={listView ? "h-0 overflow-hidden print:h-auto print:overflow-visible" : undefined} aria-hidden={listView} {...(listView ? { inert: "" } : {})}>
         <ScrollFrame label="Timeline. Use the arrow buttons or arrow keys to scroll sideways.">
           <TimelineSheet ref={sheetRef} person={redact?.person ?? person} events={(redact ? events.map(redact.clean) : events).filter(byShow)} hidden={hidden} view={view} hideLow={hideLow} focus={focusRange} simple={simple} compactLabels={!busy} onSelect={(e) => setEditing(e)} />
         </ScrollFrame>
+        </div>
         {events.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button type="button" className="btn" aria-expanded={showSummary} aria-controls="summary-panel" onClick={() => setShowSummary((v) => !v)}>
               {showSummary ? <ChevronUp size={15} /> : <ChevronDown size={15} />} Summary
             </button>
-            <button type="button" className="btn" aria-expanded={showEvents} aria-controls="events-panel" onClick={() => setShowEvents((v) => !v)}>
+            {!listView && <button type="button" className="btn" aria-expanded={showEvents} aria-controls="events-panel" onClick={() => setShowEvents((v) => !v)}>
               {showEvents ? <ChevronUp size={15} /> : <ChevronDown size={15} />} Events ({sorted.length})
-            </button>
-            <span className="text-xs text-muted-foreground">Tucked away to save room on screen. The PDF and HTML downloads include both.</span>
+            </button>}
+            <span className="text-xs text-muted-foreground">{listView ? "Downloads and printing use the timeline layout. The PDF and HTML include this summary." : "Tucked away to save room on screen. The PDF and HTML downloads include both."}</span>
           </div>
         )}
         {events.length > 0 && (
@@ -508,7 +521,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
       </div>
       )}
 
-      {sorted.length > 0 && showEvents && (
+      {sorted.length > 0 && showEvents && !listView && (
         <section id="events-panel" className="no-print fade-in mx-auto max-w-7xl px-4 pb-10">
           <h2 className="text-lg font-bold">Events ({sorted.length})</h2>
           <p className="mb-2 text-sm text-muted-foreground">Use Edit or Delete to correct an entry. You can also tap any event on the timeline to edit it.</p>
@@ -516,7 +529,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
             {sorted.map((e) => (
               <li key={e.id} className="panel flex flex-wrap items-start gap-3 border-l-4 p-3" style={{ borderLeftColor: `var(--cat-${e.category})` }}>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-muted-foreground">{dateLabel(e)} · {catById(e.category).name}</p>
+                  <p className="text-xs text-muted-foreground">{dateText(e)} · {catById(e.category).name}</p>
                   <p className="font-semibold">{displayLabel(e)}</p>
                   <p className="text-xs text-muted-foreground">{e.type} · <span className="capitalize">{e.significance}</span>{e.critical ? " · Critical event" : ""}</p><p className="text-xs text-muted-foreground">Wellbeing: {wellbeingOf(e).label} · practitioner judgement</p>
                 </div>
@@ -535,7 +548,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
               <tbody>
                 {sorted.map((e) => (
                   <tr key={e.id} className="border-t align-top">
-                    <td className="whitespace-nowrap px-3 py-2">{dateLabel(e)}</td>
+                    <td className="whitespace-nowrap px-3 py-2">{dateText(e)}</td>
                     <td className="px-3 py-2"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: `var(--cat-${e.category})` }} />{catById(e.category).name}</span></td>
                     <td className="px-3 py-2">{e.type}</td>
                     <td className="px-3 py-2">{displayLabel(e)}{e.note && <div className="whitespace-pre-wrap text-xs text-muted-foreground">{e.note}</div>}<div className="text-xs text-muted-foreground">Wellbeing: {wellbeingOf(e).label} · practitioner judgement{e.wellbeingNote && <p className="whitespace-pre-wrap">{e.wellbeingNote}</p>}</div></td>
@@ -569,7 +582,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
           onSample={() => { loadSample(); setMode("timeline"); }}
           onFinish={() => {
             setMode("timeline");
-            setTimeout(() => sheetRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+            setTimeout(() => (listRef.current ?? sheetRef.current)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
           }} />
       )}
       {editing && (

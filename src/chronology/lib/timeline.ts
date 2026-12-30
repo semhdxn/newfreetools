@@ -165,6 +165,33 @@ export const yearFrac = (iso: string) => {
   return y + (m - 1) / 12 + (d - 1) / 365;
 };
 
+/** An event's date or date range, as shown on screen. */
+export const dateText = (e: TimelineEvent) =>
+  `${e.approximate ? "c. " : ""}${formatDate(e.start, e.startPrecision)}${e.ongoing ? " – ongoing" : e.end ? ` – ${formatDate(e.end, e.endPrecision)}` : ""}`;
+
+/** The age reached in a calendar year, or null before birth or with no date of birth. */
+export const ageInYear = (dob: string, year: number) => {
+  const age = dob ? year - Number(dob.slice(0, 4)) : -1;
+  return age >= 0 ? age : null;
+};
+
+export interface ShowOptions {
+  hidden: Set<string>;
+  hideLow?: boolean;
+  criticalOnly?: boolean;
+  /** Year range [from, to) in fractional years. */
+  focus?: [number, number] | null;
+}
+
+/** The one definition of what is shown, in date order: used by the timeline, the list and the downloads so they always match. */
+export function shownEvents(events: TimelineEvent[], { hidden, hideLow = false, criticalOnly = false, focus = null }: ShowOptions) {
+  const today = todayISO();
+  return events
+    .filter((e) => !hidden.has(e.category) && !(hideLow && e.significance === "low") && (!criticalOnly || !!e.critical))
+    .filter((e) => !focus || (yearFrac(e.start) < focus[1] && yearFrac(e.ongoing ? today : e.end || e.start) >= focus[0]))
+    .sort((a, b) => a.start.localeCompare(b.start));
+}
+
 /* ---------- CSV export ---------- */
 
 export function toCSV(person: Person, events: TimelineEvent[]) {
