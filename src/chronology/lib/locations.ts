@@ -25,6 +25,20 @@ export const UK_COORDS: Record<string, [number, number]> = {
 /** Common UK towns and cities offered as suggestions for the location field (still free text). */
 export const UK_LOCATIONS = Object.keys(UK_COORDS).sort();
 
+/** Letters needed before any towns are suggested, so the list stays short. */
+export const MIN_TOWN_LETTERS = 3;
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, " ").trim();
+
+/** Towns with a word starting with what was typed, best matches first. Empty until enough letters, or once the town is fully typed. */
+export function matchTowns(typed: string): string[] {
+  const q = plain(typed);
+  if (q.replace(/ /g, "").length < MIN_TOWN_LETTERS) return [];
+  const starts = UK_LOCATIONS.filter((t) => plain(t).startsWith(q));
+  const within = UK_LOCATIONS.filter((t) => !starts.includes(t) && plain(t).includes(` ${q}`));
+  const all = [...starts, ...within];
+  return all.length === 1 && all[0] === typed.trim() ? [] : all;
+}
+
 const LOWER = new Map(Object.entries(UK_COORDS).map(([k, v]) => [k.toLowerCase(), v]));
 export const coordsFor = (name: string) => LOWER.get(name.trim().toLowerCase()) ?? null;
 

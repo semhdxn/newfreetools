@@ -3,7 +3,7 @@ import { Plus, SlidersHorizontal } from "lucide-react";
 import { CATEGORIES, catById, newId, wantsLocation, type Significance, type TimelineEvent } from "@/chronology/lib/timeline";
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
-import { UK_LOCATIONS } from "@/chronology/lib/locations";
+import { TownInput } from "@/chronology/components/TownInput";
 import { NotesSection } from "@/chronology/components/NotesSection";
 import { WellbeingInput } from "@/chronology/components/WellbeingInput";
 import type { WellbeingImpact } from "@/chronology/lib/wellbeing";
@@ -92,8 +92,7 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
         </div>
         {locField && (
           <div className="max-w-xs">
-            <span className="label">Town or city</span>
-            <input className="field" list="uk-towns-q" value={location} placeholder="e.g. Leeds" autoComplete="off" onChange={(e) => setLocation(e.target.value)} />
+            <TownInput value={location} onChange={setLocation} />
           </div>
         )}
         <ChipSelect label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
@@ -101,7 +100,6 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
         <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
         <NotesSection value={note} onChange={setNote} />
       </form>
-      <datalist id="uk-towns-q">{UK_LOCATIONS.map((t) => <option key={t} value={t} />)}</datalist>
       {error && <p className="text-xs text-destructive">{error}</p>}
     </section>
   );
