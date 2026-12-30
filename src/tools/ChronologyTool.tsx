@@ -3,11 +3,12 @@ import { createPortal } from "react-dom";
 import "@/chronology/chron.css";
 import { TestingNotice } from "@/chronology/components/TestingNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronDown, ChevronUp, Download, FileText, Image as ImageIcon, Globe, ListChecks, Lock, Pencil, Plus, Printer, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronUp, Download, FileText, Globe, ListChecks, Lock, Pencil, Plus, Printer, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { AGE_BANDS, TimelineSheet, type TimelineView } from "@/chronology/components/TimelineSheet";
 import { ExportOptionsDialog, type ExportOpts } from "@/chronology/components/ExportOptionsDialog";
 import { ScrollFrame, withStaticAxis } from "@/chronology/components/ScrollFrame";
 import { TimelineSummary } from "@/chronology/components/TimelineSummary";
+import { drawSummary, summaryImage } from "@/chronology/lib/summaryPage";
 import { EventForm } from "@/chronology/components/EventForm";
 import { QuickEntry } from "@/chronology/components/QuickEntry";
 import { GuidedEntry } from "@/chronology/components/GuidedEntry";
@@ -188,12 +189,6 @@ export default function ChronologyTool() {
     return withStaticAxis(() => toPng(node, { pixelRatio: ratio ?? safeRatio(node), backgroundColor: bg, width: node.scrollWidth, height: node.scrollHeight }));
   };
 
-  const exportPNG = async () => {
-    setBusy(true);
-    try { const url = await renderPng(); const a = document.createElement("a"); a.href = url; a.download = `${fileBase()}.png`; a.click(); }
-    catch { setToast("Could not create image."); } finally { setBusy(false); }
-  };
-
   const exportSimplePDF = async () => {
     setBusy(true); setSimple(true);
     try {
@@ -261,6 +256,13 @@ export default function ChronologyTool() {
         }
       }
       footer();
+      if (visible.length) {
+        const { toPng } = await import("html-to-image");
+        const summary = await summaryImage(toPng, person, visible);
+        pdf.addPage();
+        drawSummary(pdf, summary, m, m, availW, ph - m * 2);
+        footer();
+      }
       pdf.save(`${fileBase()}_overview.pdf`);
     } catch (err) { console.error("PDF export failed:", err); setToast(`Could not create PDF (${err instanceof Error ? err.message : "unknown error"}). Try focusing on a shorter period for a very large chronology.`); }
     finally { setSimple(false); setBusy(false); }
@@ -473,7 +475,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
             <button type="button" className="btn" aria-expanded={showEvents} aria-controls="events-panel" onClick={() => setShowEvents((v) => !v)}>
               {showEvents ? <ChevronUp size={15} /> : <ChevronDown size={15} />} Events ({sorted.length})
             </button>
-            <span className="text-xs text-muted-foreground">Tucked away to save room on screen. Downloads always include both.</span>
+            <span className="text-xs text-muted-foreground">Tucked away to save room on screen. The PDF and HTML downloads include both.</span>
           </div>
         )}
         {events.length > 0 && (
@@ -683,9 +685,8 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
                   <option value="a4">A4 landscape</option><option value="a3">A3 landscape</option>
                 </select>
               </div>
-              <MenuItem icon={<ImageIcon size={15} />} disabled={busy} onClick={() => { close(); exportPNG(); }}>Export PNG</MenuItem>
-              <MenuItem icon={<FileText size={15} />} disabled={busy || !events.length} hint="Portrait pages: a few years of timeline with the event details underneath. Best for long histories" onClick={() => { close(); setPdfOpts({ notes: true, ids: true, towns: true }); }}>Export PDF report (paged)</MenuItem>
-              <MenuItem icon={<FileText size={15} />} disabled={busy} hint="The whole timeline on one landscape page, plus an event list" onClick={() => { close(); exportSimplePDF(); }}>Export PDF overview (one page)</MenuItem>
+              <MenuItem icon={<FileText size={15} />} disabled={busy || !events.length} hint="Portrait pages: a few years of timeline with the event details underneath, then a summary. Best for long histories" onClick={() => { close(); setPdfOpts({ notes: true, ids: true, towns: true }); }}>Export PDF report (paged)</MenuItem>
+              <MenuItem icon={<FileText size={15} />} disabled={busy} hint="The whole timeline on one landscape page, plus an event list and a summary" onClick={() => { close(); exportSimplePDF(); }}>Export PDF overview (one page)</MenuItem>
               <MenuItem icon={<Globe size={15} />} disabled={busy} hint="Full detail with dates and notes; opens offline in any browser" onClick={() => { close(); setHtmlOpts({ notes: true, ids: true, towns: true }); }}>Export detailed HTML</MenuItem>
               <MenuItem icon={<Printer size={15} />} onClick={() => { close(); print(); }}>Print</MenuItem>
             </>)}

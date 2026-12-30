@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { TimelineSheet, type TimelineView } from "@/chronology/components/TimelineSheet";
 import type { ExportOpts } from "@/chronology/components/ExportOptionsDialog";
 import { catById, displayLabel, formatDate, todayISO, yearFrac, type Person, type TimelineEvent } from "@/chronology/lib/timeline";
+import { drawSummary, summaryImage } from "@/chronology/lib/summaryPage";
 import { wellbeingOf } from "@/chronology/lib/wellbeing";
 
 interface Args {
@@ -39,7 +40,7 @@ const clip = (t: string, max: number) => (max === Infinity || t.length <= max ? 
 /**
  * Portrait report: a few years of timeline at the top of each page, with the detail of the events that
  * start in those years underneath. Each page's span is sized to its content, so a page never spills
- * onto a near-empty extra page.
+ * onto a near-empty extra page. The last page is the summary of the same events.
  */
 export async function exportPagedPdf({ person, events, hidden, view, paper, opts, fileName }: Args) {
   const [{ jsPDF }, { toPng }] = await Promise.all([import("jspdf"), import("html-to-image")]);
@@ -140,18 +141,18 @@ export async function exportPagedPdf({ person, events, hidden, view, paper, opts
       plans.push(best);
       a = best.b;
     }
-    const total = plans.reduce((n, pl) => n + pl.pages.length, 0);
+    const total = plans.reduce((n, pl) => n + pl.pages.length, 0) + 1; // + the summary page
 
-    const header = (page: number, a: number, b: number, cont: boolean) => {
+    const header = (page: number, subtitle: string, hint = "") => {
       pdf.setTextColor(0);
       pdf.setFont("helvetica", "bold"); pdf.setFontSize(11);
       pdf.text(`Chronology: ${p.label || "-"}`, m, m + 4);
       pdf.setFont("helvetica", "normal"); pdf.setFontSize(7.5);
       pdf.text(`${p.dob ? `DOB: ${formatDate(p.dob, p.dobPrecision)} · ` : ""}Prepared by: ${p.preparedBy || "-"} · Date prepared: ${formatDate(today, "day")}`, m, m + 8);
-      pdf.text(`Years ${a} to ${b}${cont ? " (continued)" : ""}`, m, m + 11.5);
+      pdf.text(subtitle, m, m + 11.5);
       pdf.text(`Page ${page} of ${total}`, pw - m, m + 4, { align: "right" });
       pdf.setTextColor(110); pdf.setFontSize(6.5);
-      if (!cont) pdf.text(view === "story" ? "Events starting in these years are listed below." : "Numbers on the timeline match the event list below.", pw - m, m + 11.5, { align: "right" });
+      if (hint) pdf.text(hint, pw - m, m + 11.5, { align: "right" });
       pdf.setFontSize(6.5);
       pdf.text("Confidential. Contains sensitive personal information. Handle in line with your organisation's data protection policy.", m, ph - 5);
       pdf.setTextColor(0);
@@ -175,7 +176,8 @@ export async function exportPagedPdf({ person, events, hidden, view, paper, opts
       for (let i = 0; i < pl.pages.length; i++) {
         if (page > 0) pdf.addPage();
         page++;
-        header(page, pl.a, pl.b, i > 0);
+        header(page, `Years ${pl.a} to ${pl.b}${i > 0 ? " (continued)" : ""}`,
+          i > 0 ? "" : view === "story" ? "Events starting in these years are listed below." : "Numbers on the timeline match the event list below.");
         if (i === 0) {
           const { sheet, body } = render(pl.a, pl.b);
           const png = await toPng(body, { pixelRatio: 2, backgroundColor: getComputedStyle(sheet).backgroundColor, width: body.scrollWidth, height: body.scrollHeight });
@@ -188,6 +190,10 @@ export async function exportPagedPdf({ person, events, hidden, view, paper, opts
         }
       }
     }
+    const summary = await summaryImage(toPng, p, evs);
+    pdf.addPage();
+    header(total, "Summary of the events in this report");
+    drawSummary(pdf, summary, m, top, availW, fullH);
     pdf.save(fileName);
   } finally {
     root.unmount();

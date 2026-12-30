@@ -66,7 +66,7 @@ export default function Privacy() {
             history and a date of birth, it keeps everything in memory only: nothing is saved to local storage, session
             storage, cookies or anywhere else, and nothing is sent to us or anyone else. Closing or refreshing the tab clears
             it, and the tool warns you first if you have changes you haven't exported. The only way to keep your work is the
-            CSV (or PNG, PDF or HTML file) you choose to download, which is created in your browser and saved straight to your
+            CSV (or PDF or HTML file) you choose to download, which is created in your browser and saved straight to your
             device. The Chronology Builder is kept free of adverts, affiliate links, analytics and the consent message, and none of
             your entries are ever sent anywhere. Please use initials or a reference rather than a full name.
           </p>
@@ -75,7 +75,7 @@ export default function Privacy() {
         <section>
           <h2 className="font-display text-lg font-bold">Downloads</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            When you download a CSV (or, in the Chronology Builder, a PNG, PDF or HTML file), the file is generated locally in your browser and saved straight to
+            When you download a CSV (or, in the Chronology Builder, a PDF or HTML file), the file is generated locally in your browser and saved straight to
             your device — it is not uploaded to a server first. If you choose to save, print or share that file
             afterwards, that's outside our control, same as any file on your computer.
           </p>
