@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
 import "@/chronology/chron.css";
+import { SmallScreenNotice } from "@/chronology/components/SmallScreenNotice";
 import { TestingNotice } from "@/chronology/components/TestingNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ChevronDown, ChevronUp, Download, FileText, Globe, ListChecks, Lock, Pencil, Plus, Printer, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Upload, X } from "lucide-react";
@@ -59,6 +60,7 @@ export default function ChronologyTool() {
   const [fromY, setFromY] = useState("");
   const [toY, setToY] = useState("");
   const [mode, setMode] = useState<"intro" | "timeline" | "guided">("intro");
+  const [smallNotice, setSmallNotice] = useState(true); // dismissed for this visit only: nothing is stored
   const [showAdd, setShowAdd] = useState(false);
   const [showPerson, setShowPerson] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
@@ -203,7 +205,7 @@ export default function ChronologyTool() {
       const R = safeRatio(sheet);
       const img = new Image();
       await new Promise<void>(async (resolve, reject) => { img.onload = () => resolve(); img.onerror = reject; try { img.src = await renderPng(R); } catch (err) { reject(err); } });
-      const sr = sheet.getBoundingClientRect(), br = body.getBoundingClientRect();
+      const [sr, br] = await withStaticAxis(async () => [sheet.getBoundingClientRect(), body.getBoundingClientRect()] as const);
       const bg = getComputedStyle(sheet).backgroundColor;
       const crop = (el: HTMLElement) => {
         const r = el.getBoundingClientRect();
@@ -297,12 +299,15 @@ export default function ChronologyTool() {
       const tlRatio = safeRatio(sheetRef.current!);
       const tl = await snap(sheetRef.current!);
       const sm = summaryRef.current ? await snap(summaryRef.current) : "";
-      const sheetEl = sheetRef.current!, sr = sheetEl.getBoundingClientRect();
-      const W = sheetEl.scrollWidth, H = sheetEl.scrollHeight;
-      const tips = [...sheetEl.querySelectorAll<HTMLElement>("[title]")].map((el) => {
+      const sheetEl = sheetRef.current!;
+      // Measured in the export layout, so the hover areas line up with the image.
+      const tips = await withStaticAxis(async () => {
+      const sr = sheetEl.getBoundingClientRect(), W = sheetEl.scrollWidth, H = sheetEl.scrollHeight;
+      return [...sheetEl.querySelectorAll<HTMLElement>("[title]")].map((el) => {
         const r = el.getBoundingClientRect();
         return { t: el.getAttribute("title") || "", l: (r.left - sr.left) / W * 100, tp: (r.top - sr.top) / H * 100, w: r.width / W * 100, h: r.height / H * 100 };
       }).filter((t) => t.t && t.w > 0).sort((a, b) => b.w * b.h - a.w * a.h);
+      });
       setRedact(null);
       const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
       const visible = realSorted.filter(isShown).map(clean);
@@ -328,8 +333,10 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
   const print = () => {
     const node = sheetRef.current!;
+    document.documentElement.classList.add("chron-static"); // measure the sheet as it prints
     const pageWidthPx = (paper === "a4" ? 297 - 16 : 420 - 16) * 3.78;
     document.documentElement.style.setProperty("--print-scale", String(Math.min(1, pageWidthPx / node.scrollWidth)));
+    document.documentElement.classList.remove("chron-static");
     const style = document.createElement("style");
     style.textContent = `@page { size: ${paper.toUpperCase()} landscape; margin: 8mm; }`;
     document.head.appendChild(style);
@@ -384,19 +391,19 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
         <div className="no-print flex min-w-0 flex-1 items-center justify-end gap-3">
           <div className="min-w-0 text-right">
             <h1 className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-base font-extrabold leading-tight sm:text-xl">
-              <span>Chronology Builder</span>
-              {person.label && <span className="rounded-full bg-accent px-2.5 py-0.5 text-sm font-bold text-accent-foreground">{person.label}</span>}
+              <span className={person.label ? "max-sm:sr-only" : ""}>Chronology Builder</span>
+              {person.label && <span className="max-w-full truncate rounded-full bg-accent px-2.5 py-0.5 text-sm font-bold text-accent-foreground">{person.label}</span>}
             </h1>
             <p className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-              {person.dob && <span>Born {formatDate(person.dob, person.dobPrecision)}</span>}
-              {person.preparedBy && <span>Prepared by {person.preparedBy}</span>}
-              <button type="button" className="inline-flex items-center gap-1 font-medium text-primary underline" aria-expanded={personOpen} onClick={() => setShowPerson(true)}>
-                <Pencil size={11} /> {person.label || person.dob || person.preparedBy ? "Change details" : "Add details"}
+              {person.dob && <span className="hidden sm:inline">Born {formatDate(person.dob, person.dobPrecision)}</span>}
+              {person.preparedBy && <span className="hidden sm:inline">Prepared by {person.preparedBy}</span>}
+              <button type="button" className="inline-flex items-center gap-1 font-medium text-primary underline max-sm:py-1.5" aria-expanded={personOpen} onClick={() => setShowPerson(true)}>
+                <Pencil size={11} /> {person.label || person.dob || person.preparedBy ? <span>Change<span className="max-sm:sr-only"> details</span></span> : "Add details"}
               </button>
             </p>
           </div>
           <span className="shrink-0 whitespace-nowrap">
-          <Menu label="Menu" align="right">
+          <Menu label="Menu" align="right" className="inline-flex min-h-9 items-center gap-1 max-sm:min-h-11 max-sm:rounded-lg max-sm:border max-sm:px-3 max-sm:text-sm max-sm:font-medium">
             {(close) => (<>
               <MenuItem icon={<BookOpen size={15} />} onClick={() => { close(); setMode("intro"); }}>Introduction</MenuItem>
               <MenuItem icon={<ListChecks size={15} />} onClick={() => { close(); setMode("guided"); }}>Back to questions</MenuItem>
@@ -409,12 +416,12 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
       )}
       <header className="no-print border-b bg-card">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
-          <Link to="/" className="text-sm font-medium text-muted-foreground hover:text-foreground">← All tools</Link>
+          <Link to="/" className="shrink-0 text-sm font-medium text-muted-foreground hover:text-foreground max-sm:py-2">← All tools</Link>
           <p role="note" className="flex min-w-0 flex-1 items-start gap-1.5 text-xs text-muted-foreground">
             <Lock size={13} className="mt-0.5 shrink-0" />
-            <span>Nothing you enter leaves this device or is saved. Closing this tab clears everything. Use Export CSV to keep a copy.</span>
+            <span>Nothing you enter leaves this device or is saved. Closing this tab clears everything.<span className="hidden sm:inline"> Use Export CSV to keep a copy.</span></span>
           </p>
-          {dirty && hasData && <span className="text-xs font-medium text-warning">Unsaved changes. Export CSV to keep them.</span>}
+          {dirty && hasData && <span className="text-xs max-sm:w-full font-medium text-warning">Unsaved changes. Export CSV to keep them.</span>}
         </div>
       </header>
 
@@ -447,7 +454,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
         {!events.length && (
           <div className="panel space-y-3 text-center text-sm text-muted-foreground">
-            <p>No events yet. Use the + button in the bar below, or drag a CSV file anywhere onto this page to import it.</p>
+            <p>No events yet. Use the + button in the bar below<span className="hidden md:inline">, or drag a CSV file anywhere onto this page to import it</span>.</p>
             <button type="button" className="btn btn-primary" onClick={loadSample}><Sparkles size={15} /> Load a sample timeline</button>
           </div>
         )}
@@ -468,6 +475,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
 
       {hasData && (
       <div className="mx-auto max-w-7xl px-4 pb-4">
+        {smallNotice && <SmallScreenNotice className="mb-3" onDismiss={() => setSmallNotice(false)} />}
         <div className="no-print flex justify-center">
           <label className="inline-flex items-center gap-1.5 text-sm">
             <span className="font-medium">View</span>
@@ -479,7 +487,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
           </label>
         </div>
         <ScrollFrame label="Timeline. Use the arrow buttons or arrow keys to scroll sideways.">
-          <TimelineSheet ref={sheetRef} person={redact?.person ?? person} events={(redact ? events.map(redact.clean) : events).filter(byShow)} hidden={hidden} view={view} hideLow={hideLow} focus={focusRange} simple={simple} onSelect={(e) => setEditing(e)} />
+          <TimelineSheet ref={sheetRef} person={redact?.person ?? person} events={(redact ? events.map(redact.clean) : events).filter(byShow)} hidden={hidden} view={view} hideLow={hideLow} focus={focusRange} simple={simple} compactLabels={!busy} onSelect={(e) => setEditing(e)} />
         </ScrollFrame>
         {events.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -551,6 +559,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
           onStart={() => setMode("guided")}
           onSkip={() => setMode("timeline")}
           onOpen={openFile}
+          onDismissNotice={smallNotice ? () => setSmallNotice(false) : undefined}
           onSample={() => { loadSample(); setMode("timeline"); }}
         />
       )}
@@ -595,7 +604,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
       </footer>
       {busy && <div role="status" className="no-print fixed left-1/2 top-4 z-[60] -translate-x-1/2 rounded-md bg-foreground px-4 py-2 text-sm text-background">Preparing your download. This can take a few seconds.</div>}
       {toast && (
-        <div role="status" className={`no-print fixed ${mode === "guided" ? "top-20" : "bottom-[calc(var(--bar-h,5rem)+0.75rem)]"} left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-4 py-2 text-sm text-background`}>
+        <div role="status" className={`no-print fixed max-sm:inset-x-4 sm:left-1/2 sm:-translate-x-1/2 ${mode === "guided" ? "z-[45] max-sm:bottom-32 sm:top-20" : mode === "intro" ? "z-50 bottom-32" : "z-[35] bottom-[calc(var(--bar-h,5rem)+0.75rem)]"} rounded-md bg-foreground px-4 py-2 text-sm text-background`}>
           {toast}
           {undoEvs.length > 0 && <button type="button" className="ml-3 font-semibold underline" onClick={undoDelete}>Undo</button>}
         </div>
@@ -628,12 +637,12 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" aria-pressed={criticalOnly} onClick={() => setCriticalOnly((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold ${criticalOnly ? "border-destructive bg-destructive text-destructive-foreground" : "bg-card hover:bg-secondary"}`}>
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm max-sm:min-h-10 font-semibold ${criticalOnly ? "border-destructive bg-destructive text-destructive-foreground" : "bg-card hover:bg-secondary"}`}>
                     <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-black text-destructive-foreground" aria-hidden>!</span>
                     Critical events only
                   </button>
                   <button type="button" aria-pressed={hideLow} onClick={() => setHideLow((v) => !v)}
-                    className={`rounded-full border px-3 py-1 text-sm ${hideLow ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-secondary"}`}>
+                    className={`rounded-full border px-3 py-1 text-sm max-sm:min-h-10 ${hideLow ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-secondary"}`}>
                     Hide low importance
                   </button>
                 </div>
@@ -642,7 +651,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
                     const on = !hidden.has(c.id);
                     return (
                       <button key={c.id} type="button" aria-pressed={on} onClick={() => toggleCat(c.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${on ? "bg-card" : "bg-muted text-muted-foreground line-through opacity-70"}`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm max-sm:min-h-10 transition-colors ${on ? "bg-card" : "bg-muted text-muted-foreground line-through opacity-70"}`}
                         style={on ? { borderColor: `var(--cat-${c.id})` } : undefined}>
                         <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: `var(--cat-${c.id})` }} />
                         {c.name}
@@ -653,15 +662,15 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
               </div>
             </div>
           )}
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 py-2.5">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 py-2.5 max-sm:gap-x-2 max-sm:py-2">
             <button type="button" className="btn btn-primary h-11 w-11 justify-center p-0" aria-label="Add an event" title="Add an event" aria-controls="add-event-panel" onClick={() => setShowAdd(true)}>
               <Plus size={22} strokeWidth={2.6} />
             </button>
             {hasData && (<>
-              <span className="inline-flex flex-wrap items-center gap-1.5 text-sm">
-                <label className="inline-flex items-center gap-1.5">
-                  <span className="font-medium">Focus</span>
-                  <select className="field w-auto" value={focus} onChange={(e) => {
+              <span className="inline-flex flex-wrap items-center gap-1.5 text-sm max-sm:min-w-0 max-sm:flex-1">
+                <label className="inline-flex items-center gap-1.5 max-sm:w-full">
+                  <span className="font-medium max-sm:sr-only">Focus</span>
+                  <select className="field w-auto max-sm:min-w-0 max-sm:flex-1" value={focus} onChange={(e) => {
                     const v = e.target.value;
                     if (v === "pick" || v === "range") {
                       // Years are chosen in a pop-up, like Filters.
@@ -683,7 +692,8 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
                 {activeFilters > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground" aria-label={`${activeFilters} active`}>{activeFilters}</span>}
               </button>
             </>)}
-          <Menu label="Download / Print" placement="top" align="right" icon={<Printer size={15} />} className="btn-strong">
+          <span aria-hidden className="w-full sm:hidden" />{/* phones: downloads and saving go on a row of their own */}
+          <Menu label="Download / Print" placement="top" align="right" wide icon={<Printer size={15} />} className="btn-strong">
             {(close) => (<>
               <div className="px-2.5 pb-2 pt-1">
                 <span className="label">Paper size</span>
@@ -697,10 +707,10 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
               <MenuItem icon={<Printer size={15} />} onClick={() => { close(); print(); }}>Print</MenuItem>
             </>)}
           </Menu>
-          <Menu label="Save / Load" placement="top" align="right" icon={<FileText size={15} />} className="btn-strong" badge={dirty && hasData ? <span className="h-2 w-2 rounded-full bg-warning" title="Unsaved changes" /> : null}>
+          <Menu label="Save / Load" placement="top" align="right" wide icon={<FileText size={15} />} className="btn-strong" badge={dirty && hasData ? <span className="h-2 w-2 rounded-full bg-warning" title="Unsaved changes" /> : null}>
               {(close) => (<>
                 <MenuItem icon={<Download size={15} />} disabled={!hasData} hint={dirty && hasData ? "You have unsaved changes" : "Keep a copy on this device"} onClick={() => { close(); exportCSV(); }}>Export CSV</MenuItem>
-                <MenuItem icon={<Upload size={15} />} hint="Or drag a CSV onto the page" onClick={() => { close(); openFile(); }}>Import CSV</MenuItem>
+                <MenuItem icon={<Upload size={15} />} hint="Open a chronology you saved earlier" onClick={() => { close(); openFile(); }}>Import CSV</MenuItem>
                 <MenuItem icon={<FileText size={15} />} onClick={() => { close(); downloadBlob(templateCSV(), "timeline_template.csv"); }}>Download blank template</MenuItem>
                 <MenuItem icon={<Sparkles size={15} />} hint="Fictional data for demonstrations and testing" onClick={() => { close(); loadSample(); }}>Load a sample timeline</MenuItem>
                 <MenuItem icon={<Trash2 size={15} />} disabled={!hasData} hint="Clear the young person's details and every event" onClick={() => { close(); clearAll(); }}>Clear all</MenuItem>

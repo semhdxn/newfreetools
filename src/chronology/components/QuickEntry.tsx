@@ -59,11 +59,11 @@ export function QuickEntry({ onAdd, onMore, hideHeading, schoolStart = "" }: Pro
   };
 
   return (
-    <section className="panel space-y-3">
+    <section className="panel space-y-3 max-sm:!border-0 max-sm:!p-0 max-sm:!shadow-none">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           {!hideHeading && <h2 className="text-base font-bold">Add an event</h2>}
-          <p className="text-xs text-muted-foreground">Press Enter in the label to add.</p>
+          <p className="hidden text-xs text-muted-foreground sm:block">Press Enter in the label to add.</p>
         </div>
         <button type="button" className="btn" onClick={onMore}><SlidersHorizontal size={14} /> More details</button>
       </div>
@@ -94,7 +94,7 @@ export function QuickEntry({ onAdd, onMore, hideHeading, schoolStart = "" }: Pro
             <span className="label">Label{needsLabel && " (required)"}</span>
             <input className="field" aria-required={needsLabel} value={label} placeholder="Short description (avoid full names)" autoComplete="off" onChange={(e) => setLabel(e.target.value)} />
           </div>
-          <button type="submit" className="btn btn-primary h-10"><Plus size={16} /> Add</button>
+          <button type="submit" className="btn btn-primary hidden h-10 sm:inline-flex"><Plus size={16} /> Add</button>
         </div>
         {locField && (
           <div className="max-w-xs">
@@ -105,8 +105,10 @@ export function QuickEntry({ onAdd, onMore, hideHeading, schoolStart = "" }: Pro
         <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={critical} onChange={(e) => setCritical(e.target.checked)} /><span><span className="font-medium">Critical event</span><span className="block text-xs text-muted-foreground">Tick if this was a critical event in the young person's story. You can filter to these on the timeline.</span></span></label>
         <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
         <NotesSection value={note} onChange={setNote} />
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+        {/* On a phone the fields are one long column, so the button goes after the last of them. */}
+        <button type="submit" className="btn btn-primary h-11 w-full sm:hidden"><Plus size={16} /> Add event</button>
       </form>
-      {error && <p className="text-xs text-destructive">{error}</p>}
     </section>
   );
 }

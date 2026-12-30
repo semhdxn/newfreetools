@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, Check, ChevronDown, Download, FolderOpen, FileText, FlaskConical, Globe, Lock, Sparkles } from "lucide-react";
+import { SmallScreenNotice } from "@/chronology/components/SmallScreenNotice";
 import { PREMIUM_URL } from "@/lib/links";
 
 interface Props {
@@ -10,6 +11,8 @@ interface Props {
   onSkip: () => void;
   /** Opens the file picker to load a previously saved CSV. */
   onOpen: () => void;
+  /** Set while the "best viewed on a larger screen" line has not been dismissed. */
+  onDismissNotice?: (() => void) | undefined;
 }
 
 const OUTPUTS = [
@@ -42,7 +45,7 @@ const CHECKS = [
 ];
 
 /** Landing screen shown when the app opens: what it does, how it works, and the privacy promise. */
-export function Introduction({ hasData, onStart, onSample, onSkip, onOpen }: Props) {
+export function Introduction({ hasData, onStart, onSample, onSkip, onOpen, onDismissNotice }: Props) {
   const [fading, setFading] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
@@ -69,6 +72,7 @@ export function Introduction({ hasData, onStart, onSample, onSkip, onOpen }: Pro
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className={`mx-auto max-w-3xl space-y-5 px-4 py-6 sm:py-8 ${fading ? "" : "fade-in"}`}>
+          {onDismissNotice && <SmallScreenNotice onDismiss={onDismissNotice} />}
           <div className="panel grid items-center gap-6 sm:grid-cols-[1.15fr_1fr] sm:gap-8 sm:!p-8">
             <div className="space-y-3">
               <h2 id="intro-title" className="font-display text-3xl font-extrabold leading-tight sm:text-4xl sm:leading-tight">
@@ -187,13 +191,13 @@ export function Introduction({ hasData, onStart, onSample, onSkip, onOpen }: Pro
           </figure>
 
           <p className="text-center text-xs text-muted-foreground">
-            Already have a chronology saved as a CSV? Use "Open a saved chronology" below, or drag the file anywhere onto this page.
+            Already have a chronology saved as a CSV? Use "Open a saved chronology" below<span className="hidden md:inline">, or drag the file anywhere onto this page</span>.
           </p>
         </div>
       </div>
 
       <footer className="border-t bg-card">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-3">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-3 max-sm:[&>.btn]:min-h-11 max-sm:[&>.btn]:flex-auto">
           <button type="button" className="btn btn-primary" onClick={() => fadeTo(onStart)}>
             Start step by step <ArrowRight size={15} />
           </button>

@@ -105,9 +105,9 @@ export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose
         <WellbeingInput impact={e.wellbeingImpact} note={e.wellbeingNote} onChange={(impact, note) => setE((p) => ({ ...p, wellbeingImpact: impact, wellbeingNote: note }))} />
         <NotesSection value={e.note} onChange={(v) => set("note", v)} />
         {error && <p className="text-xs text-destructive">{error}</p>}
-        <div className="flex justify-between gap-2 pt-2">
+        <div className="flex flex-wrap justify-between gap-2 pt-2">
           {onDelete ? <button type="button" className="btn btn-danger" onClick={onDelete}>Delete</button> : <span />}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
             {onSaveAndAnother && (
               <button type="button" className="btn" disabled={!!error} onClick={() => { if (error) return; onSaveAndAnother(build()); }}>

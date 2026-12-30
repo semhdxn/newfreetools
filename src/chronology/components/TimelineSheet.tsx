@@ -31,6 +31,8 @@ interface Props {
   focus?: [number, number] | null;
   /** Headers-only layout for a one-page overview. */
   simple?: boolean;
+  /** On phones, shrink the lane names to a column of icons that stays in view. Leave out for exports. */
+  compactLabels?: boolean;
   /** Event numbers to use instead of position in this view, so numbers stay the same across pages of a report. */
   numbering?: Map<string, number>;
   onSelect?: (e: TimelineEvent) => void;
@@ -85,7 +87,7 @@ function Badge({ e, size = 26 }: { e: TimelineEvent; size?: number }) {
  */
 const PINNED = "sticky left-6 max-w-[calc(var(--frame-w,calc(100vw-1rem))-3rem)]";
 
-export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function TimelineSheet({ person, events, hidden, view, hideLow = false, focus = null, simple = false, numbering, onSelect }, ref) {
+export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function TimelineSheet({ person, events, hidden, view, hideLow = false, focus = null, simple = false, compactLabels = false, numbering, onSelect }, ref) {
   const today = todayISO();
   const todayF = yearFrac(today);
   const endF = (e: TimelineEvent) => yearFrac(e.ongoing ? today : e.end || e.start);
@@ -259,19 +261,19 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
 
   const lanesView = (
     <div className="flex">
-      <div style={{ width: LANE_LABEL_W }} className="shrink-0 space-y-1">
+      <div style={{ width: LANE_LABEL_W }} className={`shrink-0 space-y-1 ${compactLabels ? "lane-labels-compact" : ""}`}>
         <div style={{ height: AXIS_H }} />
-        {TOTALS_H > 0 && <div style={{ height: TOTALS_H }} className="flex items-center rounded-l-xl bg-muted px-3 text-xs font-semibold">Running totals</div>}
+        {TOTALS_H > 0 && <div style={{ height: TOTALS_H }} className="flex items-center rounded-l-xl bg-muted px-3 text-xs font-semibold"><span className="lane-title">Running totals</span></div>}
         {lanes.map(({ c, h }) => {
           const Icon = categoryIcon(c.id);
           return (
             <div key={c.id} style={{ height: h, backgroundColor: tint(c.id, 12) }} className="flex items-center gap-2 overflow-hidden rounded-l-xl px-3 text-[11px] font-semibold leading-tight">
               <span title={c.name} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-card shadow-badge" style={{ backgroundColor: col(c.id) }}><Icon size={12} /></span>
-              <span className="min-w-0">{c.name}</span>
+              <span className="lane-name min-w-0">{c.name}</span>
             </div>
           );
         })}
-        {wellbeingH > 0 && <div className="flex items-center gap-1 bg-muted px-3 text-[11px] font-semibold" style={{ height: wellbeingH }}>Wellbeing impact</div>}
+        {wellbeingH > 0 && <div className="flex items-center gap-1 bg-muted px-3 text-[11px] font-semibold" style={{ height: wellbeingH }}><span className="lane-title">Wellbeing impact</span></div>}
       </div>
       <div className="relative space-y-1" style={{ width: width + (simple ? 30 : 240) }}>
         <div>{Axis}</div>
