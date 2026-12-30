@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CATEGORIES, catById, newId, normalise, todayISO, wantsLocation, type TimelineEvent } from "@/chronology/lib/timeline";
 import { MonthYearInput as DateInput } from "@/chronology/components/MonthYearInput";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
-import { UK_LOCATIONS } from "@/chronology/lib/locations";
+import { TownInput } from "@/chronology/components/TownInput";
 import { AdditionalInfo } from "@/chronology/components/AdditionalInfo";
 import { WellbeingInput } from "@/chronology/components/WellbeingInput";
 
@@ -78,8 +78,7 @@ export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose
         </div>
         {wantsLocation(e.type) && (
           <div>
-            <span className="label">Town or city</span>
-            <input className="field" list="uk-towns-e" value={e.location} placeholder="e.g. Leeds" autoComplete="off" onChange={(ev) => set("location", ev.target.value)} />
+            <TownInput value={e.location} onChange={(v) => set("location", v)} />
           </div>
         )}
         <ChipSelect
@@ -97,7 +96,6 @@ export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose
         </div>
         <ChipSelect label="Significance" options={SIGNIFICANCE_OPTIONS} value={e.significance} onChange={(v) => set("significance", v)} />
         <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={!!e.critical} onChange={(e) => set("critical", e.target.checked)} /><span><span className="font-medium">Critical event</span><span className="block text-xs text-muted-foreground">Tick if this was a critical event in the young person's story. You can filter to these on the timeline.</span></span></label>
-        <datalist id="uk-towns-e">{UK_LOCATIONS.map((t) => <option key={t} value={t} />)}</datalist>
         <AdditionalInfo hasValue={!!initial && (!!initial.note || initial.approximate || !!initial.wellbeingImpact || !!initial.wellbeingNote)}>
           <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={e.approximate} onChange={(ev) => set("approximate", ev.target.checked)} /> Date approximate</label>
           <div>
