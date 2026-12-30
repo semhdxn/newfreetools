@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Plus, SlidersHorizontal } from "lucide-react";
 import { CATEGORIES, catById, newId, wantsLocation, type Significance, type TimelineEvent } from "@/chronology/lib/timeline";
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
+import { SCHOOL_START_HINT, STARTED_SCHOOL } from "@/chronology/lib/schoolStart";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
 import { TownInput } from "@/chronology/components/TownInput";
 import { NotesSection } from "@/chronology/components/NotesSection";
@@ -12,13 +13,15 @@ interface Props {
   onAdd: (e: TimelineEvent) => void;
   onMore: () => void;
   hideHeading?: boolean;
+  /** Suggested date for a "Started school" event, or "" when there is none. */
+  schoolStart?: string;
 }
 
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.name, accent: `var(--cat-${c.id})` }));
 
 /** Quick-add form shown inside the focused "Add an event" screen. */
-export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
-  const [date, setDate] = useState("");
+export function QuickEntry({ onAdd, onMore, hideHeading, schoolStart = "" }: Props) {
+  const [enteredDate, setDate] = useState("");
   const [critical, setCritical] = useState(false);
   const [category, setCategory] = useState("living");
   const [type, setType] = useState<string>(catById("living").types[0]);
@@ -31,6 +34,8 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
   const [note, setNote] = useState("");
   const [wellbeingImpact, setWellbeingImpact] = useState<WellbeingImpact>();
   const [wellbeingNote, setWellbeingNote] = useState("");
+  const suggested = type === STARTED_SCHOOL && !enteredDate ? schoolStart : "";
+  const date = enteredDate || suggested;
   const types = catById(category).types as readonly string[];
   const periodCat = category === "living" || category === "education";
   const locField = wantsLocation(type);
@@ -83,6 +88,7 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
           <MonthYearInput label={isPeriod ? "From" : "Date"} value={date} onChange={setDate} />
           {isPeriod && <MonthYearInput label="To" value={end} onChange={setEnd} min={date} startAt={date} clearable />}
         </div>
+        {suggested && <p className="-mt-1 text-xs text-muted-foreground">{SCHOOL_START_HINT}</p>}
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div>
             <span className="label">Label{needsLabel && " (required)"}</span>
