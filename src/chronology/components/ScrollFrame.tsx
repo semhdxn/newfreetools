@@ -9,8 +9,11 @@ export async function withStaticAxis<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Horizontal scroller with no scrollbar. Round buttons at the left and right edges scroll the
- * content in that direction, and only appear when there is more to see that way.
+ * Horizontal scroller with no scrollbar. Round buttons in the page margins, either side of the frame,
+ * scroll the content in that direction, and only appear when there is more to see that way.
+ * They stay halfway down the screen as the page scrolls, within the height of the timeline.
+ * Windows too narrow to have margins (under 1366px) get them by insetting the frame a little. Phones
+ * can't spare the width, so there the buttons are smaller and straddle the frame's edge.
  * Touch, trackpad and arrow keys still work.
  */
 export function ScrollFrame({ children, label }: { children: ReactNode; label: string }) {
@@ -20,6 +23,7 @@ export function ScrollFrame({ children, label }: { children: ReactNode; label: s
   const update = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
+    el.style.setProperty("--frame-w", `${el.clientWidth}px`); // sizes the parts of the sheet that don't scroll
     setCan({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
   }, []);
 
@@ -69,21 +73,27 @@ export function ScrollFrame({ children, label }: { children: ReactNode; label: s
     if (el) el.scrollBy({ left: dir * Math.min(360, Math.max(160, el.clientWidth * 0.25)), behavior: "smooth" });
   };
 
-  const arrow = "no-print absolute top-1/2 z-30 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border bg-card text-foreground shadow-card transition-opacity hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
+  // A full-height strip on each side for the button to stick within. Only the button takes clicks.
+  const rail = "no-print pointer-events-none absolute inset-y-3 z-30";
+  const arrow = "sticky top-[calc(50vh-1.375rem)] grid h-9 w-9 md:h-11 md:w-11 place-items-center rounded-full border bg-card text-foreground shadow-card transition-opacity hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
 
   return (
-    <div ref={frame} className="relative mt-3 rounded-xl border shadow-card">
+    <div ref={frame} className="relative mt-3 md:max-[1365px]:mx-10 rounded-xl border shadow-card">
       <div ref={scroller} onScroll={update} tabIndex={0} role="region" aria-label={label} className="no-scrollbar overflow-x-auto rounded-xl">
         {children}
       </div>
-      <button type="button" aria-label="Scroll timeline left" tabIndex={can.left ? 0 : -1} onClick={() => go(-1)}
-        className={`${arrow} left-2 ${can.left ? "opacity-95" : "pointer-events-none opacity-0"}`}>
-        <ChevronLeft size={22} />
-      </button>
-      <button type="button" aria-label="Scroll timeline right" tabIndex={can.right ? 0 : -1} onClick={() => go(1)}
-        className={`${arrow} right-2 ${can.right ? "opacity-95" : "pointer-events-none opacity-0"}`}>
-        <ChevronRight size={22} />
-      </button>
+      <div className={`${rail} -left-3 md:-left-12`}>
+        <button type="button" aria-label="Scroll timeline left" tabIndex={can.left ? 0 : -1} onClick={() => go(-1)}
+          className={`${arrow} ${can.left ? "pointer-events-auto opacity-95" : "opacity-0"}`}>
+          <ChevronLeft size={22} />
+        </button>
+      </div>
+      <div className={`${rail} -right-3 md:-right-12`}>
+        <button type="button" aria-label="Scroll timeline right" tabIndex={can.right ? 0 : -1} onClick={() => go(1)}
+          className={`${arrow} ${can.right ? "pointer-events-auto opacity-95" : "opacity-0"}`}>
+          <ChevronRight size={22} />
+        </button>
+      </div>
     </div>
   );
 }

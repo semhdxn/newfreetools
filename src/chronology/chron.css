@@ -92,6 +92,9 @@
 .chron .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .chron .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* The dates bar is offset while scrolling the page; exports and print want it in place. */
+/* The dates bar is offset while scrolling the page, and the title, key and footer are pinned while scrolling
+   the timeline sideways; exports and print want them all in place. */
 .chron-static .chron-axis { transform: none !important; box-shadow: none !important; }
 @media print { .chron-axis { transform: none !important; box-shadow: none !important; } }
+.chron-static .print-sheet .sticky { position: static; }
+@media print { .chron .print-sheet .sticky { position: static; } }
