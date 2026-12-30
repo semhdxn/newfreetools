@@ -382,7 +382,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
         </div>
       </main>
 
-      <footer className="border-t bg-card">
+      <footer className="action-bar">
         <div className="mx-auto max-w-3xl space-y-3 px-4 py-3">
           <div>
             <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">

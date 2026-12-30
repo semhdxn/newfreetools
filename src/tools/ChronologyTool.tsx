@@ -624,7 +624,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
       )}
 
       {mode === "timeline" && (
-        <div ref={barRef} className="no-print fixed inset-x-0 bottom-0 z-40 border-t bg-card shadow-card">
+        <div ref={barRef} className="action-bar no-print fixed inset-x-0 bottom-0 z-40">
           {showYears && hasData && (
             <div id="years-panel" role="dialog" aria-label="Choose years" className="fade-in absolute inset-x-0 bottom-full border-t bg-card shadow-card">
               <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
