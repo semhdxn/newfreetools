@@ -14,7 +14,7 @@ export const TimelineSummary = forwardRef<HTMLDivElement, Props>(function Timeli
   const maxMoves = Math.max(1, ...s.movesPerYear.values());
   const stat = [
     { I: Home, v: s.totals.homes, l: "Living arrangements" },
-    { I: Route, v: `${s.totals.miles} mi`, l: `Moved (${s.moves.length} moves)` },
+    { I: Route, v: s.moves.length && s.moves.every((m) => m.miles === null) ? "—" : `${s.totals.miles} mi`, l: `Moved (${s.moves.length} moves)` },
     { I: GraduationCap, v: s.totals.schools, l: "Schools" },
     { I: Ban, v: s.totals.suspensions, l: "Suspensions / exclusions" },
     { I: Users, v: s.totals.professionals, l: "Professional involvements" },

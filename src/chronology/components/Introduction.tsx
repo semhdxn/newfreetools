@@ -31,7 +31,7 @@ const STEPS = [
   ["Answer questions area by area", "Living arrangements, education, health and wellbeing, family, professionals, significant events. Say no to any area that doesn't apply."],
   ["Review it", "See everything you have entered in one list, and change anything before you finish."],
   ["View the timeline", "Category lanes or a story path, with the option to focus on one life stage or a range of years."],
-  ["Download what you need", "The PDF report, the detailed HTML file, a PNG or a printed copy — plus a CSV to keep."],
+  ["Download what you need", "The PDF report, the detailed HTML file or a printed copy — plus a CSV to keep."],
 ];
 
 const CHECKS = [
@@ -168,7 +168,7 @@ export function Introduction({ hasData, onStart, onSample, onSkip, onOpen }: Pro
             )}
           </div>
 
-          {/* A picture of the "Try a sample" chronology. To refresh it: load the sample, Export PNG, crop off the key, save as webp. */}
+          {/* A picture of the "Try a sample" chronology. To refresh it: load the sample, screenshot the timeline, crop off the key, save as webp. */}
           <figure className="panel space-y-3">
             <figcaption>
               <span className="block font-display text-lg font-bold">What a finished chronology looks like</span>
