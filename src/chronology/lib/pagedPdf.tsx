@@ -2,6 +2,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { TimelineSheet, type TimelineView } from "@/chronology/components/TimelineSheet";
 import type { ExportOpts } from "@/chronology/components/ExportOptionsDialog";
+import { loadHtmlToImage, loadJsPdf } from "@/chronology/lib/exportModules";
 import { catById, displayLabel, formatDate, todayISO, yearFrac, type Person, type TimelineEvent } from "@/chronology/lib/timeline";
 import { drawSummary, summaryImage } from "@/chronology/lib/summaryPage";
 import { wellbeingOf } from "@/chronology/lib/wellbeing";
@@ -43,7 +44,7 @@ const clip = (t: string, max: number) => (max === Infinity || t.length <= max ? 
  * onto a near-empty extra page. The last page is the summary of the same events.
  */
 export async function exportPagedPdf({ person, events, hidden, view, paper, opts, fileName }: Args) {
-  const [{ jsPDF }, { toPng }] = await Promise.all([import("jspdf"), import("html-to-image")]);
+  const [{ jsPDF }, { toPng }] = await Promise.all([loadJsPdf(), loadHtmlToImage()]);
 
   const p: Person = opts.ids ? person : { ...person, label: "Reference removed", dob: "", preparedBy: "" };
   const evs = events.map((e) => ({ ...e, note: opts.notes ? e.note : "", wellbeingNote: opts.notes ? e.wellbeingNote : "", location: opts.towns ? e.location : "" }));

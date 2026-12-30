@@ -13,6 +13,7 @@ import { EventForm } from "@/chronology/components/EventForm";
 import { QuickEntry } from "@/chronology/components/QuickEntry";
 import { GuidedEntry } from "@/chronology/components/GuidedEntry";
 import { Introduction } from "@/chronology/components/Introduction";
+import { ExportLoadError, loadHtmlToImage, loadJsPdf, loadPagedPdf, warmExportModules } from "@/chronology/lib/exportModules";
 import { suggestSchoolStart } from "@/chronology/lib/schoolStart";
 import { sampleTimeline } from "@/chronology/lib/sample";
 import { reportCounts, wellbeingOf } from "@/chronology/lib/wellbeing";
@@ -74,6 +75,8 @@ export default function ChronologyTool() {
   const barRef = useRef<HTMLDivElement>(null);
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setHeaderSlot(document.getElementById("header-slot")); }, []);
+  // Wait for the page itself to finish loading before fetching the export files.
+  useEffect(() => { const t = setTimeout(() => void warmExportModules(), 1500); return () => clearTimeout(t); }, []);
   const [barH, setBarH] = useState(80);
   const sheetRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -120,7 +123,7 @@ export default function ChronologyTool() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(""), undoEvs.length ? 8000 : 5000);
+    const t = setTimeout(() => setToast(""), undoEvs.length ? 8000 : toast.length > 120 ? 20000 : 5000);
     return () => clearTimeout(t);
   }, [toast, undoEvs]);
   useEffect(() => { if (!toast) setUndoEvs([]); }, [toast]);
@@ -183,7 +186,7 @@ export default function ChronologyTool() {
   const openFile = () => fileRef.current?.click();
 
   const renderPng = async (ratio?: number) => {
-    const { toPng } = await import("html-to-image");
+    const { toPng } = await loadHtmlToImage();
     const node = sheetRef.current!;
     const bg = getComputedStyle(node).backgroundColor;
     return withStaticAxis(() => toPng(node, { pixelRatio: ratio ?? safeRatio(node), backgroundColor: bg, width: node.scrollWidth, height: node.scrollHeight }));
@@ -193,7 +196,7 @@ export default function ChronologyTool() {
     setBusy(true); setSimple(true);
     try {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 80))));
-      const { jsPDF } = await import("jspdf");
+      const { jsPDF } = await loadJsPdf();
       const sheet = sheetRef.current;
       const body = sheet?.querySelector<HTMLElement>("[data-tl-body]");
       if (!sheet || !body) throw new Error("Report not ready");
@@ -257,25 +260,25 @@ export default function ChronologyTool() {
       }
       footer();
       if (visible.length) {
-        const { toPng } = await import("html-to-image");
+        const { toPng } = await loadHtmlToImage();
         const summary = await summaryImage(toPng, person, visible);
         pdf.addPage();
         drawSummary(pdf, summary, m, m, availW, ph - m * 2);
         footer();
       }
       pdf.save(`${fileBase()}_overview.pdf`);
-    } catch (err) { console.error("PDF export failed:", err); setToast(`Could not create PDF (${err instanceof Error ? err.message : "unknown error"}). Try focusing on a shorter period for a very large chronology.`); }
+    } catch (err) { console.error("PDF export failed:", err); setToast(err instanceof ExportLoadError ? err.message : `Could not create PDF (${err instanceof Error ? err.message : "unknown error"}). Try focusing on a shorter period for a very large chronology.`); }
     finally { setSimple(false); setBusy(false); }
   };
 
   const exportPagedPDF = async (opts: ExportOpts) => {
     setBusy(true);
     try {
-      const { exportPagedPdf } = await import("@/chronology/lib/pagedPdf");
+      const { exportPagedPdf } = await loadPagedPdf();
       await exportPagedPdf({ person, events: sorted.filter(isShown), hidden, view, paper, opts, fileName: `${fileBase()}_report.pdf` });
     } catch (err) {
       console.error("Paged PDF export failed:", err);
-      setToast(`Could not create the PDF report (${err instanceof Error ? err.message : "unknown error"}).`);
+      setToast(err instanceof ExportLoadError ? err.message : `Could not create the PDF report (${err instanceof Error ? err.message : "unknown error"}).`);
     } finally { setBusy(false); }
   };
 
@@ -288,7 +291,7 @@ export default function ChronologyTool() {
       setRedact({ person, clean });
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await new Promise((r) => setTimeout(r, 150));
-      const { toJpeg } = await import("html-to-image");
+      const { toJpeg } = await loadHtmlToImage();
       const snap = (n: HTMLElement) => withStaticAxis(() => toJpeg(n, { quality: 0.85, pixelRatio: safeRatio(n), backgroundColor: getComputedStyle(n).backgroundColor, width: n.scrollWidth, height: n.scrollHeight }));
       const tlRatio = safeRatio(sheetRef.current!);
       const tl = await snap(sheetRef.current!);
@@ -319,7 +322,7 @@ ${sm ? `<section class="card"><strong>Summary</strong><img class="sum" src="${sm
 <script>(function(){var img=document.getElementById('tl'),z=1,r=+img.getAttribute('data-r')||2;function fit(){var w=img.parentNode.clientWidth;z=Math.min(1,w/img.naturalWidth*r);ap()}function ap(){img.style.width=(img.naturalWidth/r*z)+'px'}img.onload=fit;if(img.complete)fit();document.querySelectorAll('[data-z]').forEach(function(b){b.onclick=function(){var d=b.dataset.z;if(d==='0')fit();else{z=Math.max(.2,Math.min(4,z*(d==='+'?1.25:.8)));ap()}}});
 var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].slice.call(document.querySelectorAll('.tools input[type=checkbox]'));function f(){var t=q.value.toLowerCase(),on=boxes.filter(function(b){return b.checked}).map(function(b){return b.value}),n=0;document.querySelectorAll('tbody tr').forEach(function(r){var ok=on.indexOf(r.dataset.cat)>-1&&(!s.value||(s.value==='critical'?r.dataset.crit==='1':r.dataset.sig===s.value))&&r.textContent.toLowerCase().indexOf(t)>-1;r.style.display=ok?'':'none';if(ok)n++});document.getElementById('n').textContent=n}q.oninput=f;s.onchange=f;boxes.forEach(function(b){b.onchange=f})})();</script></body></html>`;
       downloadBlob(html, `${fileBase()}.html`, "text/html;charset=utf-8");
-    } catch { setToast("Could not create HTML file."); } finally { setRedact(null); setBusy(false); }
+    } catch (err) { setToast(err instanceof ExportLoadError ? err.message : "Could not create HTML file."); } finally { setRedact(null); setBusy(false); }
   };
 
   const print = () => {
