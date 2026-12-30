@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CATEGORIES, catById, newId, normalise, todayISO, wantsLocation, type TimelineEvent } from "@/chronology/lib/timeline";
 import { MonthYearInput as DateInput } from "@/chronology/components/MonthYearInput";
+import { SCHOOL_START_HINT, STARTED_SCHOOL } from "@/chronology/lib/schoolStart";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
 import { UK_LOCATIONS } from "@/chronology/lib/locations";
 import { AdditionalInfo } from "@/chronology/components/AdditionalInfo";
@@ -12,15 +13,19 @@ interface Props {
   onSaveAndAnother?: ((e: TimelineEvent) => void) | undefined;
   onDelete?: (() => void) | undefined;
   onClose: () => void;
+  /** Suggested date for a new "Started school" event, or "" when there is none. */
+  schoolStart?: string;
 }
 
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.name, accent: `var(--cat-${c.id})` }));
 const CUSTOM = "__custom";
 
-export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose }: Props) {
+export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose, schoolStart = "" }: Props) {
   const [e, setE] = useState<TimelineEvent>(
     initial ?? { id: newId(), category: "living", type: CATEGORIES[0].types[0], label: "", location: "", start: "", startPrecision: "month", end: "", endPrecision: "month", ongoing: false, approximate: false, significance: "medium", note: "" },
   );
+  const suggested = e.type === STARTED_SCHOOL && !e.start ? schoolStart : "";
+  const start = e.start || suggested;
   const cat = catById(e.category);
   const isCustom = !(cat.types as readonly string[]).includes(e.type);
   const [custom, setCustom] = useState(isCustom);
@@ -29,13 +34,13 @@ export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose
   const set = <K extends keyof TimelineEvent>(k: K, v: TimelineEvent[K]) => setE((p) => ({ ...p, [k]: v }));
 
   const needsLabel = e.category === "significant" && e.type.trim().toLowerCase() === "other";
-  const error = !e.start ? "Start date is required" : isPeriod && e.end && e.end < e.start ? "End date is before start date" : !e.type.trim() ? "Type is required" : needsLabel && !e.label.trim() ? 'Please describe the event in the label ("Other" needs a description)' : "";
+  const error = !start ? "Start date is required" : isPeriod && e.end && e.end < start ? "End date is before start date" : !e.type.trim() ? "Type is required" : needsLabel && !e.label.trim() ? 'Please describe the event in the label ("Other" needs a description)' : "";
 
   const build = () => ({
     ...e,
     label: e.label.trim() || e.type,
     wellbeingNote: e.wellbeingNote?.trim() ?? "",
-    start: normalise(e.start, e.startPrecision),
+    start: normalise(start, e.startPrecision),
     end: isPeriod && !e.ongoing ? normalise(e.end, e.endPrecision) : "",
     ongoing: isPeriod && e.ongoing,
   });
@@ -88,9 +93,10 @@ export function EventForm({ initial, onSave, onSaveAndAnother, onDelete, onClose
           value={isPeriod ? "period" : "event"}
           onChange={(v) => { setIsPeriod(v === "period"); if (v === "event") setE((p) => ({ ...p, end: "", ongoing: false })); }}
         />
-        <DateInput label={isPeriod ? "Start date" : "Date"} value={e.start} onChange={(v) => setE((p) => ({ ...p, start: v, startPrecision: "month" }))} />
+        <DateInput label={isPeriod ? "Start date" : "Date"} value={start} onChange={(v) => setE((p) => ({ ...p, start: v, startPrecision: "month" }))} />
+        {suggested && <p className="-mt-1 text-xs text-muted-foreground">{SCHOOL_START_HINT}</p>}
         {isPeriod && !e.ongoing && (
-          <DateInput label="End date (leave blank if unknown)" value={e.end} min={e.start} startAt={e.start} clearable onChange={(v) => setE((p) => ({ ...p, end: v, endPrecision: "month" }))} />
+          <DateInput label="End date (leave blank if unknown)" value={e.end} min={start} startAt={start} clearable onChange={(v) => setE((p) => ({ ...p, end: v, endPrecision: "month" }))} />
         )}
         <div className="flex flex-wrap gap-4 text-sm">
           {isPeriod && <label className="inline-flex items-center gap-2"><input type="checkbox" checked={e.ongoing} onChange={(ev) => set("ongoing", ev.target.checked)} /> Ongoing (to {todayISO().split("-").reverse().join("/")})</label>}

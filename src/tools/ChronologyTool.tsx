@@ -12,6 +12,7 @@ import { EventForm } from "@/chronology/components/EventForm";
 import { QuickEntry } from "@/chronology/components/QuickEntry";
 import { GuidedEntry } from "@/chronology/components/GuidedEntry";
 import { Introduction } from "@/chronology/components/Introduction";
+import { suggestSchoolStart } from "@/chronology/lib/schoolStart";
 import { sampleTimeline } from "@/chronology/lib/sample";
 import { reportCounts, wellbeingOf } from "@/chronology/lib/wellbeing";
 import { ImportPreview } from "@/chronology/components/ImportPreview";
@@ -454,7 +455,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
               <h2 className="text-base font-bold">Add an event</h2>
               <button type="button" className="btn h-8 px-2.5" onClick={() => setShowAdd(false)}><X size={14} /> Close</button>
             </div>
-            <QuickEntry hideHeading onAdd={(ev) => { addQuick(ev); setShowAdd(false); }} onMore={() => { setShowAdd(false); setEditing("new"); }} />
+            <QuickEntry hideHeading schoolStart={suggestSchoolStart(person, events)} onAdd={(ev) => { addQuick(ev); setShowAdd(false); }} onMore={() => { setShowAdd(false); setEditing("new"); }} />
           </section>
         </div>
       )}
@@ -550,6 +551,7 @@ var q=document.getElementById('q'),s=document.getElementById('sig'),boxes=[].sli
         <EventForm
           key={editing === "new" ? `new-${formSeq}` : editing.id}
           initial={editing === "new" ? stickyDraft() : editing}
+          schoolStart={editing === "new" ? suggestSchoolStart(person, events) : ""}
           onClose={() => setEditing(null)}
           onSave={(ev) => { saveEvent(ev); setEditing(null); }}
           onSaveAndAnother={(ev) => { saveEvent(ev); setSticky({ category: ev.category, type: ev.type, significance: ev.significance }); setFormSeq((n) => n + 1); }}

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Download, Lock, Pencil, Plus, Trash2 } fr
 import { CATEGORIES, displayLabel, formatDate, newId, wantsLocation, type Person, type Significance, type TimelineEvent } from "@/chronology/lib/timeline";
 import { UK_LOCATIONS } from "@/chronology/lib/locations";
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
+import { SCHOOL_START_HINT, STARTED_SCHOOL, suggestSchoolStart } from "@/chronology/lib/schoolStart";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
 import { AdditionalInfo } from "@/chronology/components/AdditionalInfo";
 import { WellbeingInput } from "@/chronology/components/WellbeingInput";
@@ -57,7 +58,8 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const types = (cat?.types ?? []) as readonly string[];
   const [phase, setPhase] = useState<Phase>("ask");
   const [lastAdded, setLastAdded] = useState<TimelineEvent | null>(null);
-  const [date, setDate] = useState("");
+  const [enteredDate, setDate] = useState("");
+  const [datePicked, setDatePicked] = useState(false); // chosen by hand, so never replaced by a suggestion
   const [type, setType] = useState<string>(types[0] ?? "");
   const [label, setLabel] = useState("");
   const [significance, setSignificance] = useState<Significance>("medium");
@@ -82,6 +84,8 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     window.setTimeout(() => { run(); setFading(false); }, 150);
   };
 
+  const schoolStart = type === STARTED_SCHOOL && !datePicked ? suggestSchoolStart(person, events) : "";
+  const date = schoolStart || enteredDate;
   const periodCat = cat?.id === "living" || cat?.id === "education";
   const locField = wantsLocation(type);
   const needsLabel = cat?.id === "significant" && type.trim().toLowerCase() === "other";
@@ -104,6 +108,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
 
   const startEntry = (t?: string) => fadeTo(() => {
     if (t) setType(t);
+    setDatePicked(false);
     // Follow on from the latest entry in this section
     const prev = inCat[inCat.length - 1];
     if (prev) setDate(prev.end || prev.start);
@@ -132,6 +137,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     const useEnd = periodCat && hasEnd && end;
     if (useEnd && end < date) { setError("The 'to' date is before the 'from' date"); return; }
     setError("");
+    setDatePicked(false);
     let closed = "";
     if (periodCat) {
       const open = inCat.filter((e) => !e.end && !e.ongoing && e.start < date).pop();
@@ -348,8 +354,9 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                     onChange={(v) => { setHasEnd(v === "period"); if (v === "event") setEnd(""); }}
                   />
                 )}
-                <MonthYearInput label={periodCat && hasEnd ? "From" : "Date"} value={date} onChange={setDate} />
+                <MonthYearInput label={periodCat && hasEnd ? "From" : "Date"} value={date} onChange={(v) => { setDate(v); setDatePicked(true); }} />
                 {periodCat && hasEnd && <MonthYearInput label="To" value={end} onChange={setEnd} min={date} startAt={date} clearable />}
+                {schoolStart && <p className="-mt-1 text-xs text-muted-foreground sm:col-span-2">{SCHOOL_START_HINT}</p>}
                 <div className="sm:col-span-2">
                   <span className="label">Label{needsLabel && " (required)"}</span>
                   <input className="field" aria-required={needsLabel} value={label} placeholder="Short description (avoid full names)" autoComplete="off" onChange={(e) => setLabel(e.target.value)} />
