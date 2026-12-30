@@ -78,6 +78,13 @@ function Badge({ e, size = 26 }: { e: TimelineEvent; size?: number }) {
   );
 }
 
+/**
+ * Keeps the title, key and footer in view while the timeline scrolls sideways. left-6 matches the sheet's
+ * px-6, so they keep their padding. The widths are the visible part of ScrollFrame less that padding:
+ * change them together with its margins.
+ */
+const PINNED = "sticky left-6 max-w-[min(calc(100vw-5rem),75rem)] md:max-[1365px]:max-w-[min(calc(100vw-10rem),70rem)]";
+
 export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function TimelineSheet({ person, events, hidden, view, hideLow = false, focus = null, simple = false, numbering, onSelect }, ref) {
   const today = todayISO();
   const todayF = yearFrac(today);
@@ -588,8 +595,8 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
   return (
     <div ref={ref} className="print-sheet w-max bg-card px-6 py-4 text-card-foreground">
       <div className="mb-2 border-b-2 border-foreground pb-2">
-      {/* Pinned to the left edge and capped to the screen width, so the title stays in view however wide the timeline is. */}
-      <div className="sticky left-0 flex max-w-[calc(100vw-4rem)] flex-wrap items-end justify-between gap-x-10 gap-y-2">
+      {/* Pinned, so the title stays in view however wide the timeline is. */}
+      <div className={`${PINNED} flex flex-wrap items-end justify-between gap-x-10 gap-y-2`}>
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{simple ? "Chronology overview" : "Chronology"}{focusText ? ` · ${focusText}` : ""}{hideLow ? " · low importance hidden" : ""}</p>
           <h2 className="text-xl font-semibold">{person.label || "—"}</h2>
@@ -615,7 +622,7 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
       </div>}
 
       {visible.length > 0 && (
-        <div data-icon-key className="sticky left-0 mt-2 max-w-[calc(100vw-4rem)] border-t pt-1.5">
+        <div data-icon-key className={`${PINNED} mt-2 border-t pt-1.5`}>
           <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Icon key</p>
           <div className="flex max-w-[1400px] flex-wrap gap-x-4 gap-y-0.5 text-[10px]">
             {[...new Map(visible.map((e) => [`${e.category}|${e.type.trim().toLowerCase()}`, e])).values()]
@@ -659,7 +666,7 @@ export const TimelineSheet = forwardRef<HTMLDivElement, Props>(function Timeline
         </div>
       )}
 
-      <p className="sticky left-0 mt-2 max-w-[calc(100vw-4rem)] border-t pt-1.5 text-[10px] text-muted-foreground">
+      <p className={`${PINNED} mt-2 border-t pt-1.5 text-[10px] text-muted-foreground`}>
         Confidential. Contains sensitive personal information. Handle in line with your organisation's data protection policy.
       </p>
     </div>
