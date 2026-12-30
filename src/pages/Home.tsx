@@ -131,7 +131,7 @@ export default function Home() {
             <h2 className="font-display text-lg font-bold">Chronology Builder</h2>
             <p className="mt-1 inline-block self-start rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-semibold text-yellow-800">Testing — moving to the premium toolkit</p>
             <p className="mt-1 flex-1 text-sm text-muted-foreground">
-              Turn a young person's written history into a clear visual timeline, with a one-page PDF, PNG and offline HTML report.
+              Turn a young person's written history into a clear visual timeline, with a one-page PDF and an offline HTML report.
             </p>
             <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
               Temporarily free while we test it; it will become part of the premium SEMH Toolkit. Not saved anywhere, including this browser, so use Export CSV to keep your work.

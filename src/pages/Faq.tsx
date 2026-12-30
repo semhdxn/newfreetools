@@ -38,7 +38,7 @@ const FAQS: { q: string; a: ReactNode; plain?: string }[] = [
   },
   {
     q: 'What is different about the Chronology Builder?',
-    a: "It keeps everything in memory only, with no autosave, so nothing is stored in your browser either. Use Export CSV to keep your work and Import CSV to bring it back. It also has no adverts, analytics or consent message, and it can produce a one-page PDF, PNG and an offline HTML file. Please use initials or a reference, not a full name.",
+    a: "It keeps everything in memory only, with no autosave, so nothing is stored in your browser either. Use Export CSV to keep your work and Import CSV to bring it back. It also has no adverts, analytics or consent message, and it can produce a one-page PDF and an offline HTML file. Please use initials or a reference, not a full name.",
   },
   {
     q: 'Can I get a PDF report instead of a CSV?',
