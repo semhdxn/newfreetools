@@ -4,6 +4,7 @@
 .chron {
   --notice: 354 60% 96%;
   --notice-foreground: 354 60% 28%;
+  --action-bar: 354 48% 90%;
   --warning: 35 85% 40%;
   --overlay: 220 25% 12%;
   --cat-living: oklch(0.55 0.11 220);
@@ -29,6 +30,13 @@
 .chron .wellbeing-symbol[data-tone="negative"] { color: var(--wellbeing-negative); }
 .chron .wellbeing-symbol[data-tone="neutral"] { color: var(--wellbeing-neutral); }
 .chron .wellbeing-symbol[data-tone="mixed"] { color: var(--wellbeing-mixed); }
+
+/* The bottom bar on every screen: tinted, with a firm top edge, so it stands apart from the page and its white cards. */
+.chron .action-bar {
+  position: relative; z-index: 1; border-top: 2px solid hsl(var(--accent)); background: hsl(var(--action-bar));
+  box-shadow: 0 -6px 18px -4px hsl(var(--overlay) / .22);
+}
+.chron .action-bar.fixed { position: fixed; z-index: 40; }
 
 .chron .btn {
   display: inline-flex; min-height: 2.25rem; align-items: center; justify-content: center; gap: 0.375rem;

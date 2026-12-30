@@ -196,7 +196,7 @@ export function Introduction({ hasData, onStart, onSample, onSkip, onOpen, onDis
         </div>
       </div>
 
-      <footer className="border-t bg-card">
+      <footer className="action-bar">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-3 max-sm:[&>.btn]:min-h-11 max-sm:[&>.btn]:flex-auto">
           <button type="button" className="btn btn-primary" onClick={() => fadeTo(onStart)}>
             Start step by step <ArrowRight size={15} />
