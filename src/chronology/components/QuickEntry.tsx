@@ -3,8 +3,8 @@ import { Plus, SlidersHorizontal } from "lucide-react";
 import { CATEGORIES, catById, newId, wantsLocation, type Significance, type TimelineEvent } from "@/chronology/lib/timeline";
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
-import { UK_LOCATIONS } from "@/chronology/lib/locations";
-import { AdditionalInfo } from "@/chronology/components/AdditionalInfo";
+import { TownInput } from "@/chronology/components/TownInput";
+import { NotesSection } from "@/chronology/components/NotesSection";
 import { WellbeingInput } from "@/chronology/components/WellbeingInput";
 import type { WellbeingImpact } from "@/chronology/lib/wellbeing";
 
@@ -19,7 +19,6 @@ const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.name, ac
 /** Quick-add form shown inside the focused "Add an event" screen. */
 export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
   const [date, setDate] = useState("");
-  const [approximate, setApproximate] = useState(false);
   const [critical, setCritical] = useState(false);
   const [category, setCategory] = useState("living");
   const [type, setType] = useState<string>(catById("living").types[0]);
@@ -47,10 +46,10 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
     onAdd({
       id: newId(), category, type, label: label.trim() || type, location: locField ? location.trim() : "",
       start: date, startPrecision: "month", end: useEnd ? end : "", endPrecision: "month",
-      ongoing: false, approximate, significance, note: note.trim(), critical,
+      ongoing: false, approximate: false, significance, note: note.trim(), critical,
       wellbeingImpact, wellbeingNote: wellbeingNote.trim(),
     });
-    setLabel(""); setEnd(""); setLocation(""); setNote(""); setApproximate(false); setCritical(false);
+    setLabel(""); setEnd(""); setLocation(""); setNote(""); setCritical(false);
     setWellbeingImpact(undefined); setWellbeingNote("");
   };
 
@@ -93,22 +92,14 @@ export function QuickEntry({ onAdd, onMore, hideHeading }: Props) {
         </div>
         {locField && (
           <div className="max-w-xs">
-            <span className="label">Town or city</span>
-            <input className="field" list="uk-towns-q" value={location} placeholder="e.g. Leeds" autoComplete="off" onChange={(e) => setLocation(e.target.value)} />
+            <TownInput value={location} onChange={setLocation} />
           </div>
         )}
         <ChipSelect label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
         <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={critical} onChange={(e) => setCritical(e.target.checked)} /><span><span className="font-medium">Critical event</span><span className="block text-xs text-muted-foreground">Tick if this was a critical event in the young person's story. You can filter to these on the timeline.</span></span></label>
-        <AdditionalInfo hasValue={!!note || approximate || !!wellbeingImpact || !!wellbeingNote}>
-          <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={approximate} onChange={(e) => setApproximate(e.target.checked)} /> Date approximate</label>
-          <div>
-            <span className="label">Note</span>
-            <textarea className="field min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything else worth recording (avoid full names)" />
-          </div>
-          <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
-        </AdditionalInfo>
+        <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
+        <NotesSection value={note} onChange={setNote} />
       </form>
-      <datalist id="uk-towns-q">{UK_LOCATIONS.map((t) => <option key={t} value={t} />)}</datalist>
       {error && <p className="text-xs text-destructive">{error}</p>}
     </section>
   );

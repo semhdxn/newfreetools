@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Download, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { CATEGORIES, displayLabel, formatDate, newId, wantsLocation, type Person, type Significance, type TimelineEvent } from "@/chronology/lib/timeline";
-import { UK_LOCATIONS } from "@/chronology/lib/locations";
+import { TownInput } from "@/chronology/components/TownInput";
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
-import { AdditionalInfo } from "@/chronology/components/AdditionalInfo";
+import { NotesSection } from "@/chronology/components/NotesSection";
 import { WellbeingInput } from "@/chronology/components/WellbeingInput";
 import { wellbeingOf, type WellbeingImpact } from "@/chronology/lib/wellbeing";
 import { iconFor } from "@/chronology/lib/icons";
@@ -62,7 +62,6 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const [significance, setSignificance] = useState<Significance>("medium");
   const [error, setError] = useState("");
   const [hasEnd, setHasEnd] = useState(true);
-  const [approximate, setApproximate] = useState(false);
   const [critical, setCritical] = useState(false);
   const [note, setNote] = useState("");
   const [closedNote, setClosedNote] = useState("");
@@ -92,7 +91,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
   const applyStep = (n: number) => {
     const c = n > 0 && n < REVIEW ? CATEGORIES[n - 1] : undefined;
     onStep(n); setType(c?.types[0] ?? ""); setLabel(""); setError(""); setEnd(""); setLocation("");
-    setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setCritical(false); setNote(""); setClosedNote("");
+    setWellbeingImpact(undefined); setWellbeingNote(""); setCritical(false); setNote(""); setClosedNote("");
     setHasEnd(!!c && (c.id === "living" || c.id === "education"));
     setPhase("ask"); setDate("");
     window.scrollTo?.(0, 0);
@@ -107,7 +106,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     if (prev) setDate(prev.end || prev.start);
     else if (cat?.id === "living" && person.dob) setDate(person.dob);
     setLabel(""); setEnd(""); setError(""); setLocation("");
-    setWellbeingImpact(undefined); setWellbeingNote(""); setApproximate(false); setCritical(false); setNote(""); setClosedNote("");
+    setWellbeingImpact(undefined); setWellbeingNote(""); setCritical(false); setNote(""); setClosedNote("");
     setHasEnd(periodCat);
     setPhase("entry");
   });
@@ -138,7 +137,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
     const ev: TimelineEvent = {
       id: newId(), category: cat.id, type, label: label.trim() || type, location: locField ? location.trim() : "",
       start: date, startPrecision: "month", end: useEnd ? end : "", endPrecision: "month",
-      ongoing: false, approximate, significance, note: note.trim(), critical,
+      ongoing: false, approximate: false, significance, note: note.trim(), critical,
       wellbeingImpact, wellbeingNote: wellbeingNote.trim(),
     };
     onAdd(ev);
@@ -152,7 +151,6 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
 
   return (
     <div className="fixed inset-0 z-40 flex h-dvh flex-col overflow-hidden bg-background">
-      <datalist id="uk-towns-g">{UK_LOCATIONS.map((t) => <option key={t} value={t} />)}</datalist>
       <header className="border-b bg-card">
         <div className="mx-auto flex max-w-3xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <p role="note" className="flex min-w-0 items-start gap-2 text-xs text-muted-foreground">
@@ -332,23 +330,16 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                 </div>
                 {locField && (
                   <div className="sm:col-span-2">
-                    <span className="label">Town or city</span>
-                    <input className="field" list="uk-towns-g" value={location} placeholder="e.g. Leeds" autoComplete="off" onChange={(e) => setLocation(e.target.value)} />
+                    <TownInput value={location} onChange={setLocation} />
                   </div>
                 )}
                 <ChipSelect className="sm:col-span-2" label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
                 <div className="sm:col-span-2">
                   <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={critical} onChange={(e) => setCritical(e.target.checked)} /><span><span className="font-medium">Critical event</span><span className="block text-xs text-muted-foreground">Tick if this was a critical event in the young person's story. You can filter to these on the timeline.</span></span></label>
                 </div>
-                <div className="sm:col-span-2">
-                  <AdditionalInfo hasValue={!!note || approximate || !!wellbeingImpact || !!wellbeingNote}>
-                    <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={approximate} onChange={(e) => setApproximate(e.target.checked)} /> Date approximate</label>
-                    <div>
-                      <span className="label">Note</span>
-                      <textarea className="field min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything else worth recording (avoid full names)" />
-                    </div>
-                    <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
-                  </AdditionalInfo>
+                <div className="space-y-3 sm:col-span-2">
+                  <WellbeingInput impact={wellbeingImpact} note={wellbeingNote} onChange={(impact, note) => { setWellbeingImpact(impact); setWellbeingNote(note); }} />
+                  <NotesSection value={note} onChange={setNote} />
                 </div>
                 {error && <p className="text-xs text-destructive sm:col-span-2">{error}</p>}
                 <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
