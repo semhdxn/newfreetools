@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Download, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { CATEGORIES, displayLabel, formatDate, newId, wantsLocation, type Person, type Significance, type TimelineEvent } from "@/chronology/lib/timeline";
-import { UK_LOCATIONS } from "@/chronology/lib/locations";
+import { TownInput } from "@/chronology/components/TownInput";
 import { MonthYearInput } from "@/chronology/components/MonthYearInput";
 import { ChipSelect, EVENT_OR_PERIOD, SIGNIFICANCE_OPTIONS } from "@/chronology/components/ChipSelect";
 import { AdditionalInfo } from "@/chronology/components/AdditionalInfo";
@@ -159,7 +159,6 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
 
   return (
     <div className="fixed inset-0 z-40 flex h-dvh flex-col overflow-hidden bg-background">
-      <datalist id="uk-towns-g">{UK_LOCATIONS.map((t) => <option key={t} value={t} />)}</datalist>
       <header className="border-b bg-card">
         <div className="mx-auto flex max-w-3xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <p role="note" className="flex min-w-0 items-start gap-2 text-xs text-muted-foreground">
@@ -356,8 +355,7 @@ export function GuidedEntry({ person, onPerson, events, onAdd, onUpdate, step, o
                 </div>
                 {locField && (
                   <div className="sm:col-span-2">
-                    <span className="label">Town or city</span>
-                    <input className="field" list="uk-towns-g" value={location} placeholder="e.g. Leeds" autoComplete="off" onChange={(e) => setLocation(e.target.value)} />
+                    <TownInput value={location} onChange={setLocation} />
                   </div>
                 )}
                 <ChipSelect className="sm:col-span-2" label="Significance" options={SIGNIFICANCE_OPTIONS} value={significance} onChange={setSignificance} />
